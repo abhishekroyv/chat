@@ -1,14 +1,51 @@
-import {createRoot} from 'react-dom/client'
 
-function App(){
-  return(
+import { createRoot } from 'react-dom/client'
+import './App.css'
+import Header from './header.jsx'
+import Footer from './footer.jsx'
 
-    <h1>Hello This is front end</h1>
+
+function App() {
+
+
+  return (
+    <div className='navbar'>
+      <Header />
+      <main style={{backgroundColor:'#ffffff',margin:200, padding:'0px 380px'}}>
+        <div style={{}} >
+          <h2>Login</h2>
+          <form >
+            <label>
+              Username:
+              <input name="username" type='text'required />
+            </label>
+            <label>
+              Password:
+              <input name="username" type='text'required />
+            </label>
+            <button type="submit">Submit</button>
+
+          </form>
+
+
+        </div>
+      </main>
+
+      <Footer />
+      
+
+
+
+
+
+
+    </div>
+
+   
   );
 }
 
 createRoot(document.getElementById('root')).render(
- 
- <App />
+  
+    <App />
 )
-
