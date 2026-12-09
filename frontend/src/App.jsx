@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import './App.css';
+import Crosshair from './Crosshair';
 
 const BACKEND_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:5000'
 ).replace(/\/+$/, '');
 
-const DEFAULT_ROOMS = ['general', 'random', 'tech', 'gaming'];
+const DEFAULT_ROOMS = ['general','random'];
 
 function App() {
   const [isRegisterPage, setIsRegisterPage] = useState(false);
@@ -266,12 +267,7 @@ function App() {
 
   const handleDeleteMessage = (messageId) => {
     const socket = socketRef.current;
-    if (messageId == null) {
-      setError('This message cannot be deleted because it has no message ID.');
-      return;
-    }
-
-    if (!socket?.connected) {
+    if (messageId == null || !socket?.connected) {
       setError('Cannot delete this message while chat is disconnected.');
       return;
     }
@@ -322,6 +318,12 @@ function App() {
 
   return (
     <div className="app-shell">
+      <Crosshair
+        color="#8f82b3"
+        targetEffect="lock"
+        showCoordinates
+        clickPulse
+      />
       <header className="topbar">
         <a className="brand" href="/" aria-label="VioletChat home">
           <span className="brand-mark" aria-hidden="true">
@@ -572,25 +574,21 @@ function App() {
                         <div className="message-meta">
                           <strong>{isOwnMessage ? 'You' : message.sender}</strong>
                           {message.timestamp && <time>{message.timestamp}</time>}
-                          {isOwnMessage && (
+                          {isOwnMessage && message.message_id != null && (
                             <button
                               aria-label="Delete message"
                               className="delete-message-button"
                               disabled={deletingMessageIds.has(
-                                String(message.message_id ?? ''),
+                                String(message.message_id),
                               )}
                               onClick={() =>
                                 handleDeleteMessage(message.message_id)
                               }
-                              title={
-                                message.message_id == null
-                                  ? 'Message ID unavailable'
-                                  : 'Delete message'
-                              }
+                              title="Delete message"
                               type="button"
                             >
                               {deletingMessageIds.has(
-                                String(message.message_id ?? ''),
+                                String(message.message_id),
                               ) ? (
                                 <span className="delete-pending" aria-hidden="true">
                                   …
