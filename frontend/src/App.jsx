@@ -351,7 +351,7 @@ function App() {
                 <span className="preview-avatar avatar-lilac">M</span>
                 <span className="preview-copy">
                   <strong>Maya</strong>
-                  <span>you had to be there 😂</span>
+                  <span>It is ok to be GAY 😂</span>
                 </span>
                 <span className="preview-time">now</span>
               </div>
@@ -359,7 +359,7 @@ function App() {
                 <span className="preview-avatar avatar-peach">J</span>
                 <span className="preview-copy">
                   <strong>Jordan</strong>
-                  <span>That sounds like a plan.</span>
+                  <span>The STRONGER the MEAT,HARDER to BEAT .</span>
                 </span>
                 <span className="preview-time">2m</span>
               </div>
