@@ -799,6 +799,55 @@
   font-size: 10px;
 }
 
+.delete-message-button {
+  width: 23px;
+  height: 23px;
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  margin: -5px -5px -5px auto;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: #8c82a3;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    opacity 150ms ease;
+}
+
+.delete-message-button:hover:not(:disabled) {
+  color: #b52e53;
+  background: #fff0f2;
+}
+
+.delete-message-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.delete-message-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.own-message .delete-message-button {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.own-message .delete-message-button:hover:not(:disabled) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.delete-pending {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .own-message .message-meta {
   color: rgba(255, 255, 255, 0.86);
 }

@@ -3,7 +3,14 @@ from flask import Flask, jsonify, request
 from flask_cors import CORS
 from flask_socketio import SocketIO, emit, join_room, leave_room
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required
-from db import init_db, create_user, verify_user, save_message, fetch_messages
+from db import (
+    create_user,
+    delete_message,
+    fetch_messages,
+    init_db,
+    save_message,
+    verify_user,
+)
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "secret-key"
@@ -62,14 +69,24 @@ def on_send_message(data):
     text = data["text"]
     timestamp = datetime.now().strftime("%I:%M %p")
 
-    save_message(room, sender, text, timestamp)
+    message_id = save_message(room, sender, text, timestamp)
 
     emit("receive_message", {
+        "message_id": message_id,
         "room": room,
         "sender": sender,
         "text": text,
         "timestamp": timestamp
     }, to=room)
+
+
+@socketio.on("delete_message")
+def on_delete_message(data):
+    message_id = data["message_id"]
+    sender = data["sender"]
+
+    if delete_message(message_id, sender):
+        emit("message_deleted", {"message_id": message_id}, to=data["room"])
 
 if __name__ == '__main__':
     socketio.run(app, port=5000, debug=True)

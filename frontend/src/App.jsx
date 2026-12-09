@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import './App.css';
+import Crosshair from './Crosshair';
 
 const BACKEND_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:5000'
 ).replace(/\/+$/, '');
 
-const DEFAULT_ROOMS = ['general', 'random', 'tech', 'gaming'];
+const DEFAULT_ROOMS = ['general','random'];
 
 
 function App() {
@@ -30,12 +31,14 @@ function App() {
   const [connectionState, setConnectionState] = useState(() =>
     localStorage.getItem('token') ? 'connecting' : 'disconnected',
   );
+  const [deletingMessageIds, setDeletingMessageIds] = useState(() => new Set());
 
   const socketRef = useRef(null);
   const messagesEndRef = useRef(null);
   const currentRoomRef = useRef(currentRoom);
   const activeRoomRef = useRef(null);
   const loadedRoomRef = useRef(null);
+  const deleteTimeoutsRef = useRef(new Map());
 
   useEffect(() => {
     currentRoomRef.current = currentRoom;
@@ -44,6 +47,14 @@ function App() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  useEffect(
+    () => () => {
+      deleteTimeoutsRef.current.forEach((timeout) => clearTimeout(timeout));
+      deleteTimeoutsRef.current.clear();
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!token) return undefined;
@@ -76,6 +87,25 @@ function App() {
     socket.on('receive_message', (message) => {
       if (message.room !== currentRoomRef.current) return;
       setMessages((currentMessages) => [...currentMessages, message]);
+    });
+
+    socket.on('message_deleted', ({ message_id: messageId } = {}) => {
+      if (messageId == null) return;
+
+      const messageKey = String(messageId);
+      setMessages((currentMessages) =>
+        currentMessages.filter(
+          (message) => String(message.message_id) !== messageKey,
+        ),
+      );
+      const timeout = deleteTimeoutsRef.current.get(messageKey);
+      if (timeout) clearTimeout(timeout);
+      deleteTimeoutsRef.current.delete(messageKey);
+      setDeletingMessageIds((currentIds) => {
+        const nextIds = new Set(currentIds);
+        nextIds.delete(messageKey);
+        return nextIds;
+      });
     });
 
     return () => {
@@ -236,12 +266,46 @@ function App() {
     setError('');
   };
 
+  const handleDeleteMessage = (messageId) => {
+    const socket = socketRef.current;
+    if (messageId == null || !socket?.connected) {
+      setError('Cannot delete this message while chat is disconnected.');
+      return;
+    }
+
+    if (!window.confirm('Delete this message? This cannot be undone.')) return;
+
+    const messageKey = String(messageId);
+    setError('');
+    setDeletingMessageIds((currentIds) => new Set(currentIds).add(messageKey));
+
+    const timeout = setTimeout(() => {
+      deleteTimeoutsRef.current.delete(messageKey);
+      setDeletingMessageIds((currentIds) => {
+        const nextIds = new Set(currentIds);
+        nextIds.delete(messageKey);
+        return nextIds;
+      });
+      setError('The message could not be deleted. Please try again.');
+    }, 5000);
+    deleteTimeoutsRef.current.set(messageKey, timeout);
+
+    socket.emit('delete_message', {
+      message_id: messageId,
+      room: currentRoom,
+      sender: currentUser,
+    });
+  };
+
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('username');
     setToken('');
     setCurrentUser('');
     setMessages([]);
+    deleteTimeoutsRef.current.forEach((timeout) => clearTimeout(timeout));
+    deleteTimeoutsRef.current.clear();
+    setDeletingMessageIds(new Set());
     setConnectionState('disconnected');
     setError('');
     setNotice('');
@@ -255,12 +319,42 @@ function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar_login">
-        
-          
-          
-        </header>
+      <Crosshair
+        color="#8f82b3"
+        targetEffect="lock"
+        showCoordinates
+        clickPulse
+      />
+      <header className="topbar">
+        <a className="brand" href="/" aria-label="VioletChat home">
+          <span className="brand-mark" aria-hidden="true">
+            v
+          </span>
+          <span>violet<span className="brand-light">chat</span></span>
+        </a>
 
+        {token ? (
+          <div className="topbar-user">
+            <span className={`connection-indicator ${connectionState}`}>
+              <span className="connection-dot" />
+              {connectionState === 'connected'
+                ? 'Connected'
+                : connectionState === 'connecting'
+                  ? 'Connecting'
+                  : 'Offline'}
+            </span>
+            <span className="user-avatar" aria-hidden="true">
+              {currentUser.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="topbar-username">{currentUser}</span>
+            <button className="button button-quiet" onClick={handleLogout} type="button">
+              Sign out
+            </button>
+          </div>
+        ) : (
+          <span className="topbar-caption">A little more connection.</span>
+        )}
+      </header>
 
       {!token ? (
         <main className="auth-page">
@@ -509,6 +603,42 @@ function App() {
                         <div className="message-meta">
                           <strong>{isOwnMessage ? 'You' : message.sender}</strong>
                           {message.timestamp && <time>{message.timestamp}</time>}
+                          {isOwnMessage && message.message_id != null && (
+                            <button
+                              aria-label="Delete message"
+                              className="delete-message-button"
+                              disabled={deletingMessageIds.has(
+                                String(message.message_id),
+                              )}
+                              onClick={() =>
+                                handleDeleteMessage(message.message_id)
+                              }
+                              title="Delete message"
+                              type="button"
+                            >
+                              {deletingMessageIds.has(
+                                String(message.message_id),
+                              ) ? (
+                                <span className="delete-pending" aria-hidden="true">
+                                  …
+                                </span>
+                              ) : (
+                                <svg
+                                  aria-hidden="true"
+                                  fill="none"
+                                  viewBox="0 0 16 16"
+                                >
+                                  <path
+                                    d="M3.5 4.5h9m-8 0 .5 8h5l.5-8m-4.5 0v-1h3v1m-2.5 2v4m2-4v4"
+                                    stroke="currentColor"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="1.3"
+                                  />
+                                </svg>
+                              )}
+                            </button>
+                          )}
                         </div>
                         <p>{message.text}</p>
                       </article>
