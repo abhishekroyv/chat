@@ -13,9 +13,9 @@
   flex-direction: column;
   color: var(--ink);
   background:
-    radial-gradient(ellipse at 9% 9%, rgba(218, 210, 255, 0.62), transparent 34rem),
-    radial-gradient(ellipse at 92% 84%, rgba(246, 224, 243, 0.58), transparent 30rem),
-    #f8f7fc;
+    radial-gradient(ellipse at 9% 9%, #efb2f1, transparent 34rem),
+    radial-gradient(ellipse at 92% 84%, #edb0dc, transparent 30rem),
+    #160149;
 }
 
 .topbar {
@@ -24,8 +24,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(226, 221, 240, 0.8);
-  background: rgba(255, 255, 255, 0.72);
+ 
+  background: rgb(40, 5, 100);
   backdrop-filter: blur(18px);
 }
 
@@ -46,12 +46,13 @@
   display: grid;
   place-items: center;
   border-radius: 12px;
-  color: #fff;
-  background: linear-gradient(145deg, #9276ee, #6849cc);
+  color: #000000;
+  background: linear-gradient(145deg, #884bb0, #fbfbfb);
   box-shadow: 0 7px 16px rgba(104, 73, 204, 0.23);
   font-size: 22px;
-  font-weight: 800;
+  font-weight:800;
   line-height: 1;
+  
 }
 
 .brand-light {
@@ -59,8 +60,13 @@
   font-weight: 520;
 }
 
+.topbarname {
+  color: rgb(255, 255, 255);;
+  font-weight: 700;
+}
+
 .topbar-caption {
-  color: var(--muted);
+  color:#ffffff;
   font-size: 13px;
 }
 
@@ -214,18 +220,17 @@
   gap: 9px;
 }
 
-.eyebrow-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #8d70e4;
-  box-shadow: 0 0 0 4px rgba(141, 112, 228, 0.13);
+.app_name {
+  color:#ffffff;
+  font-size: 20px;
+  
 }
+
 
 .auth-intro h1 {
   max-width: 570px;
   margin: 22px 0 16px;
-  color: #2b2541;
+  color: #0f0047;
   font-size: clamp(42px, 5.2vw, 66px);
   font-weight: 730;
   letter-spacing: -3.4px;
@@ -239,7 +244,7 @@
 
 .auth-description {
   max-width: 440px;
-  color: #77718b;
+  color: #72e3ff;
   font-size: 16px;
   line-height: 1.75;
 }

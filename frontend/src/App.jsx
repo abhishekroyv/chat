@@ -8,6 +8,7 @@ const BACKEND_URL = (
 
 const DEFAULT_ROOMS = ['general', 'random', 'tech', 'gaming'];
 
+
 function App() {
   const [isRegisterPage, setIsRegisterPage] = useState(false);
   const [username, setUsername] = useState('');
@@ -254,47 +255,24 @@ function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="VioletChat home">
-          <span className="brand-mark" aria-hidden="true">
-            v
-          </span>
-          <span>violet<span className="brand-light">chat</span></span>
-        </a>
+      <header className="topbar_login">
+        
+          
+          
+        </header>
 
-        {token ? (
-          <div className="topbar-user">
-            <span className={`connection-indicator ${connectionState}`}>
-              <span className="connection-dot" />
-              {connectionState === 'connected'
-                ? 'Connected'
-                : connectionState === 'connecting'
-                  ? 'Connecting'
-                  : 'Offline'}
-            </span>
-            <span className="user-avatar" aria-hidden="true">
-              {currentUser.slice(0, 1).toUpperCase()}
-            </span>
-            <span className="topbar-username">{currentUser}</span>
-            <button className="button button-quiet" onClick={handleLogout} type="button">
-              Sign out
-            </button>
-          </div>
-        ) : (
-          <span className="topbar-caption">A little more connection.</span>
-        )}
-      </header>
 
       {!token ? (
         <main className="auth-page">
           <section className="auth-intro">
-            <div className="eyebrow">
-              <span className="eyebrow-dot" />
-              YOUR PEOPLE, YOUR PLACE
+            <div className="app_name">
+              
+              REISHI
             </div>
-            <h1>
+            
+            <h1 style={{ color:'#ffda89'}}>
               Good conversations
-              <span> start here.</span>
+              <span style={{ color: '#ffda89' }}> start here.</span>
             </h1>
             <p className="auth-description">
               Find your corner, catch up with your people, and make room for the
@@ -330,7 +308,7 @@ function App() {
                 {isRegisterPage ? 'A fresh start' : 'Welcome back'}
               </span>
               <h2 id="auth-title">
-                {isRegisterPage ? 'Create your account' : 'Sign in to VioletChat'}
+                {isRegisterPage ? 'Create your account' : 'Sign in to REISHI'}
               </h2>
               <p>
                 {isRegisterPage
@@ -387,7 +365,7 @@ function App() {
             </form>
 
             <p className="auth-switch">
-              {isRegisterPage ? 'Already have an account?' : 'New to VioletChat?'}
+              {isRegisterPage ? 'Already have an account?' : 'New to REISHI?'}
               <button onClick={toggleAuthMode} type="button">
                 {isRegisterPage ? 'Sign in' : 'Create an account'}
               </button>
@@ -396,6 +374,33 @@ function App() {
           </section>
         </main>
       ) : (
+        <div className="home_topbar">
+          
+            <span className='topbarname '>REISHI</span>
+          
+          
+          <div className="topbar-user">
+            <span className={`connection-indicator ${connectionState}`}>
+              <span className="connection-dot" />
+              {connectionState === 'connected'
+                ? 'Connected'
+                : connectionState === 'connecting'
+                  ? 'Connecting'
+                  : 'Offline'}
+            </span>
+            <span className="user-avatar" aria-hidden="true">
+              {currentUser.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="topbar-username">{currentUser}</span>
+            <button className="button button-quiet" onClick={handleLogout} type="button">
+              Sign out
+            </button>
+          </div>
+          </div>
+        
+      )}
+      
+      {token && (
         <main className="chat-layout">
           <aside className="sidebar">
             <div className="sidebar-heading">
@@ -542,7 +547,7 @@ function App() {
       )}
 
       <footer className="app-footer">
-        <span>violetchat</span>
+        <span>reishi</span>
         <span>Make room for good conversation.</span>
       </footer>
     </div>
