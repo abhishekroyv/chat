@@ -320,7 +320,7 @@ function App() {
   return (
     <div className="app-shell">
       <Crosshair
-        color="#8f82b3"
+        color="#000000"
         targetEffect="lock"
         showCoordinates
         clickPulse

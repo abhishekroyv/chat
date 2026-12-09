@@ -18,15 +18,14 @@
     #160149;
 }
 
-.topbar {
-  min-height: 76px;
-  padding: 0 clamp(20px, 5vw, 72px);
+.home_topbar {
+  min-height: 66px;
   display: flex;
   align-items: center;
   justify-content: space-between;
- 
-  background: rgb(40, 5, 100);
-  backdrop-filter: blur(18px);
+  gap: 16px;
+  padding: 0 20px;
+  
 }
 
 .brand {
@@ -63,6 +62,8 @@
 .topbarname {
   color: rgb(255, 255, 255);;
   font-weight: 700;
+  font-size: 35px;
+  font-family: 'Poppins', sans-serif;
 }
 
 .topbar-caption {
@@ -129,7 +130,7 @@
 .topbar-username {
   max-width: 150px;
   overflow: hidden;
-  color: #534d66;
+  color: #ffffff;
   font-size: 13px;
   font-weight: 650;
   text-overflow: ellipsis;
@@ -491,8 +492,8 @@
 }
 
 .chat-layout {
-  width: min(1210px, calc(100% - 48px));
-  min-height: 580px;
+  width: min(1810px, calc(100% - 48px));
+  min-height: 680px;
   max-height: calc(100svh - 132px);
   flex: 1;
   margin: 25px auto;
@@ -501,7 +502,8 @@
   overflow: hidden;
   border: 1px solid #e9e5f1;
   border-radius: 22px;
-  background: var(--surface);
+  background: var(--surface)
+  background-color :#0f0047 #ffffff;
   box-shadow: 0 24px 70px rgba(49, 39, 78, 0.1);
 }
 
