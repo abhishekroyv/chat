@@ -110,7 +110,7 @@ def get_messages(room):
     connection.close()
     return jsonify(messages)
 
-# ---------------- SOCKET.IO EVENTS ---------------- #
+
 
 @socketio.on('join')
 def on_join(data):
