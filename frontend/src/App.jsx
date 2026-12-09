@@ -11,10 +11,11 @@ function App() {
   return (
     <div className='navbar'>
       <Header />
-      <main style={{backgroundColor:'#ffffff',margin:200, padding:'0px 380px'}}>
-        <div style={{borderWidth:10,border:'2px solid #000000',padding:'52px '}} >
-          <h2>Login</h2>
+      <div className='main' style={{padding:210}}>
           <form >
+           
+           <div className='container' style={{border:' 2px solid #000000',display: 'flex', flexDirection: 'column', gap: '12px', maxWidth: '300px'}}>
+            <div className='container_form'>
             <label>
               Username:
               <input name="username" type='text'required />
@@ -23,13 +24,16 @@ function App() {
               Password:
               <input name="username" type='text'required />
             </label>
-            <button type="submit">Submit</button>
-
+            </div>
+            <button  type="submit">Submit</button>
+           </div>
           </form>
+      </div>
+      
+          
 
-
-        </div>
-      </main>
+    
+   
 
       <Footer />
       
