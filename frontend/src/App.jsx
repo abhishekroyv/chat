@@ -12,7 +12,7 @@ function App() {
     <div className='navbar'>
       <Header />
       <main style={{backgroundColor:'#ffffff',margin:200, padding:'0px 380px'}}>
-        <div style={{}} >
+        <div style={{borderWidth:10,border:'2px solid #000000',padding:'52px '}} >
           <h2>Login</h2>
           <form >
             <label>
