@@ -11,3 +11,18 @@ Run the backend with:
 ```sh
 python backend/app.py
 ```
+
+## Run the application
+
+Start the backend, then run the frontend in a second terminal:
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+The Vite development server proxies API and Socket.IO requests to the backend
+on port 5000. For a separately hosted backend, set `VITE_API_URL` to its
+origin before building. The frontend supports account registration and login,
+then lets signed-in users join a room by name and exchange live messages.

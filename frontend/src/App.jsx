@@ -4,6 +4,7 @@ import Header from './header.jsx';
 import Footer from './footer.jsx';
 
 function App() {
+
   const [isRegisterPage, setIsRegisterPage] = useState(false);
 
   return (
@@ -33,7 +34,12 @@ function App() {
             <input name='username' type='text' placeholder='Username' required />
           </label>
 
-          
+          {isRegisterPage && (
+            <label>
+              Email
+              <input name='email' type='email' placeholder='Email' required />
+            </label>
+          )}
 
           <label>
             Password
@@ -70,5 +76,7 @@ function App() {
     </div>
   );
 }
+
+
 
 createRoot(document.getElementById('root')).render(<App />);
