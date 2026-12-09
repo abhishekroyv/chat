@@ -325,36 +325,8 @@ function App() {
         showCoordinates
         clickPulse
       />
-      <header className="topbar">
-        <a className="brand" href="/" aria-label="VioletChat home">
-          <span className="brand-mark" aria-hidden="true">
-            v
-          </span>
-          <span>violet<span className="brand-light">chat</span></span>
-        </a>
-
-        {token ? (
-          <div className="topbar-user">
-            <span className={`connection-indicator ${connectionState}`}>
-              <span className="connection-dot" />
-              {connectionState === 'connected'
-                ? 'Connected'
-                : connectionState === 'connecting'
-                  ? 'Connecting'
-                  : 'Offline'}
-            </span>
-            <span className="user-avatar" aria-hidden="true">
-              {currentUser.slice(0, 1).toUpperCase()}
-            </span>
-            <span className="topbar-username">{currentUser}</span>
-            <button className="button button-quiet" onClick={handleLogout} type="button">
-              Sign out
-            </button>
-          </div>
-        ) : (
-          <span className="topbar-caption">A little more connection.</span>
-        )}
-      </header>
+      
+         
 
       {!token ? (
         <main className="auth-page">
