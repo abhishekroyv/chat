@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import './App.css';
 import Crosshair from './Crosshair';
@@ -32,6 +32,8 @@ function App() {
     localStorage.getItem('token') ? 'connecting' : 'disconnected',
   );
   const [deletingMessageIds, setDeletingMessageIds] = useState(() => new Set());
+  const [onlineUsers, setOnlineUsers] = useState([]);
+  const [typingUsers, setTypingUsers] = useState([]);
 
   const socketRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -39,6 +41,18 @@ function App() {
   const activeRoomRef = useRef(null);
   const loadedRoomRef = useRef(null);
   const deleteTimeoutsRef = useRef(new Map());
+  const typingTimeoutRef = useRef(null);
+
+  const stopTyping = useCallback((room) => {
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
+    }
+    const socket = socketRef.current;
+    if (socket?.connected && room && currentUser) {
+      socket.emit('stop_typing', { room, username: currentUser });
+    }
+  }, [currentUser]);
 
   useEffect(() => {
     currentRoomRef.current = currentRoom;
@@ -52,6 +66,7 @@ function App() {
     () => () => {
       deleteTimeoutsRef.current.forEach((timeout) => clearTimeout(timeout));
       deleteTimeoutsRef.current.clear();
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     },
     [],
   );
@@ -70,18 +85,37 @@ function App() {
 
       const room = loadedRoomRef.current;
       if (room) {
-        socket.emit('join', { room });
+        socket.emit('join', { room, username: currentUser });
         activeRoomRef.current = room;
       }
     });
 
     socket.on('disconnect', () => {
       setConnectionState('disconnected');
+      setOnlineUsers([]);
+      setTypingUsers([]);
     });
 
     socket.on('connect_error', (socketError) => {
       setConnectionState('disconnected');
+      setOnlineUsers([]);
+      setTypingUsers([]);
       setError(`Chat connection failed: ${socketError.message}`);
+    });
+
+    socket.on('room_presence', ({ room, users } = {}) => {
+      if (room !== currentRoomRef.current) return;
+      setOnlineUsers(Array.isArray(users) ? users : []);
+    });
+
+    socket.on('user_typing', ({ room, username } = {}) => {
+      if (room !== currentRoomRef.current || !username || username === currentUser) return;
+      setTypingUsers((users) => users.includes(username) ? users : [...users, username]);
+    });
+
+    socket.on('user_stopped_typing', ({ room, username } = {}) => {
+      if (room !== currentRoomRef.current || !username) return;
+      setTypingUsers((users) => users.filter((user) => user !== username));
     });
 
     socket.on('receive_message', (message) => {
@@ -121,18 +155,19 @@ function App() {
 
     return () => {
       const activeRoom = activeRoomRef.current;
-      if (activeRoom) socket.emit('leave', { room: activeRoom });
+      if (activeRoom) socket.emit('leave', { room: activeRoom, username: currentUser });
       socket.disconnect();
       socketRef.current = null;
       activeRoomRef.current = null;
       loadedRoomRef.current = null;
     };
-  }, [token]);
+  }, [currentUser, token]);
 
   useEffect(() => {
     const previousRoom = activeRoomRef.current;
     if (previousRoom && previousRoom !== currentRoom) {
-      socketRef.current?.emit('leave', { room: previousRoom });
+      stopTyping(previousRoom);
+      socketRef.current?.emit('leave', { room: previousRoom, username: currentUser });
       activeRoomRef.current = null;
     }
 
@@ -181,7 +216,7 @@ function App() {
         loadedRoomRef.current = room;
         const socket = socketRef.current;
         if (socket?.connected) {
-          socket.emit('join', { room });
+          socket.emit('join', { room, username: currentUser });
           activeRoomRef.current = room;
         }
       } catch (loadError) {
@@ -198,7 +233,7 @@ function App() {
       active = false;
       controller.abort();
     };
-  }, [currentRoom, token]);
+  }, [currentRoom, currentUser, stopTyping, token]);
 
   const handleAuthSubmit = async (event) => {
     event.preventDefault();
@@ -230,6 +265,8 @@ function App() {
       localStorage.setItem('token', data.token);
       localStorage.setItem('username', data.username || username.trim());
       setMessages([]);
+      setOnlineUsers([]);
+      setTypingUsers([]);
       setConnectionState('connecting');
       setToken(data.token);
       setCurrentUser(data.username || username.trim());
@@ -254,8 +291,29 @@ function App() {
     setMessages([]);
     setError('');
     setMessageInput('');
+    setOnlineUsers([]);
+    setTypingUsers([]);
     setCurrentRoom(room);
     setCustomRoom('');
+  };
+
+  const handleMessageInputChange = (event) => {
+    const value = event.target.value;
+    setMessageInput(value);
+    const socket = socketRef.current;
+    if (!socket?.connected) return;
+
+    if (!value.trim()) {
+      stopTyping(currentRoom);
+      return;
+    }
+
+    socket.emit('typing', { room: currentRoom, username: currentUser });
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => {
+      socket.emit('stop_typing', { room: currentRoom, username: currentUser });
+      typingTimeoutRef.current = null;
+    }, 1200);
   };
 
   const handleSendMessage = (event) => {
@@ -268,6 +326,7 @@ function App() {
       return;
     }
 
+    stopTyping(currentRoom);
     socket.emit(
       'send_message',
       { room: currentRoom, sender: currentUser, text },
@@ -316,6 +375,8 @@ function App() {
     setToken('');
     setCurrentUser('');
     setMessages([]);
+    setOnlineUsers([]);
+    setTypingUsers([]);
     deleteTimeoutsRef.current.forEach((timeout) => clearTimeout(timeout));
     deleteTimeoutsRef.current.clear();
     setDeletingMessageIds(new Set());
@@ -536,9 +597,24 @@ function App() {
 
           <section aria-label={`Room ${currentRoom}`} className="chat-panel">
             <header className="chat-heading">
-              <div>
-                <span className="room-overline">YOU’RE CHATTING IN</span>
-                <h2><span className="heading-hash">#</span>{currentRoom}</h2>
+              <div className="chat-heading-room">
+                <div>
+                  <span className="room-overline">YOU’RE CHATTING IN</span>
+                  <h2><span className="heading-hash">#</span>{currentRoom}</h2>
+                </div>
+                {onlineUsers.length > 0 && (
+                  <div className="room-presence" title={onlineUsers.join(', ')}>
+                    <span className="presence-dot" />
+                    <span>{onlineUsers.length} here</span>
+                    <span aria-hidden="true" className="presence-avatars">
+                      {onlineUsers.slice(0, 3).map((user) => (
+                        <span className="presence-avatar" key={user}>
+                          {user.slice(0, 1).toUpperCase()}
+                        </span>
+                      ))}
+                    </span>
+                  </div>
+                )}
               </div>
               <div className={`room-status ${connectionState}`}>
                 <span className="connection-dot" />
@@ -642,7 +718,7 @@ function App() {
                 autoComplete="off"
                 id="message-input"
                 maxLength={2000}
-                onChange={(event) => setMessageInput(event.target.value)}
+                onChange={handleMessageInputChange}
                 placeholder={`Message #${currentRoom}`}
                 value={messageInput}
               />
@@ -656,7 +732,13 @@ function App() {
                 <span aria-hidden="true">↗</span>
               </button>
             </form>
-            <p className="composer-hint">Be kind. Make someone’s day.</p>
+            <p aria-live="polite" className={`composer-hint${typingUsers.length ? ' typing-hint' : ''}`}>
+              {typingUsers.length === 1
+                ? `${typingUsers[0]} is typing…`
+                : typingUsers.length > 1
+                  ? `${typingUsers.slice(0, 2).join(' and ')} are typing…`
+                  : 'Be kind. Make someone’s day.'}
+            </p>
           </section>
         </main>
       )}

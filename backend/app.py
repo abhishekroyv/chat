@@ -1,3 +1,4 @@
+from collections import defaultdict
 import os
 import secrets
 from datetime import datetime
@@ -23,6 +24,8 @@ app.config["JWT_SECRET_KEY"] = (
 CORS(app)
 jwt = JWTManager(app)
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
+room_members = defaultdict(dict)
+socket_rooms = defaultdict(set)
 
 
 init_db()
@@ -69,17 +72,74 @@ def get_messages(room):
     return jsonify(fetch_messages(room))
 
 
+def publish_room_presence(room):
+    users = sorted(set(room_members[room].values()), key=str.casefold)
+    socketio.emit("room_presence", {"room": room, "users": users}, to=room)
+
+
 @socketio.on('join')
 def on_join(data):
-    room = data.get('room') if isinstance(data, dict) else None
-    if isinstance(room, str) and room.strip():
-        join_room(room.strip())
+    if not isinstance(data, dict):
+        return
+
+    room = data.get('room')
+    username = data.get('username')
+    if not isinstance(room, str) or not isinstance(username, str):
+        return
+
+    room, username = room.strip(), username.strip()
+    if not room or len(room) > 100 or not username or len(username) > 255:
+        return
+
+    join_room(room)
+    room_members[room][request.sid] = username
+    socket_rooms[request.sid].add(room)
+    publish_room_presence(room)
 
 @socketio.on('leave')
 def on_leave(data):
     room = data.get('room') if isinstance(data, dict) else None
     if isinstance(room, str) and room.strip():
-        leave_room(room.strip())
+        room = room.strip()
+        leave_room(room)
+        room_members[room].pop(request.sid, None)
+        socket_rooms[request.sid].discard(room)
+        publish_room_presence(room)
+
+
+@socketio.on('typing')
+def on_typing(data):
+    if not isinstance(data, dict):
+        return
+    room = data.get('room')
+    username = data.get('username')
+    if (
+        isinstance(room, str)
+        and isinstance(username, str)
+        and room_members.get(room, {}).get(request.sid) == username
+    ):
+        emit("user_typing", {"room": room, "username": username}, to=room, include_self=False)
+
+
+@socketio.on('stop_typing')
+def on_stop_typing(data):
+    if not isinstance(data, dict):
+        return
+    room = data.get('room')
+    username = data.get('username')
+    if (
+        isinstance(room, str)
+        and isinstance(username, str)
+        and room_members.get(room, {}).get(request.sid) == username
+    ):
+        emit("user_stopped_typing", {"room": room, "username": username}, to=room, include_self=False)
+
+
+@socketio.on('disconnect')
+def on_disconnect(reason=None):
+    for room in socket_rooms.pop(request.sid, set()):
+        room_members[room].pop(request.sid, None)
+        publish_room_presence(room)
 
 @socketio.on("send_message")
 def on_send_message(data):
