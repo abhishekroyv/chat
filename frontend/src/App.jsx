@@ -363,8 +363,8 @@ function App() {
               <div className="preview-bubble bubble-one">
                 <span className="preview-avatar avatar-lilac">M</span>
                 <span className="preview-copy">
-                  <strong>Maya</strong>
-                  <span>It is ok to be GAY 😂</span>
+                  <strong>Sakilla</strong>
+                  <span>DONT BE SORRY</span>
                 </span>
                 <span className="preview-time">now</span>
               </div>
@@ -372,7 +372,7 @@ function App() {
                 <span className="preview-avatar avatar-peach">J</span>
                 <span className="preview-copy">
                   <strong>Jordan</strong>
-                  <span>The STRONGER the MEAT,HARDER to BEAT .</span>
+                  <span>IM VENGENCE IM DARK IM BATMAN </span>
                 </span>
                 <span className="preview-time">2m</span>
               </div>
@@ -662,7 +662,7 @@ function App() {
       )}
 
       <footer className="app-footer">
-        <span>reishi</span>
+        <span>Reishi</span>
         <span>Make room for good conversation.</span>
       </footer>
     </div>
