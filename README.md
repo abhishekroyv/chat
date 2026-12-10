@@ -1,36 +1,41 @@
-# chat-p
+Reishi
 
-## Backend database
+A lightweight, full-stack web application designed for [briefly describe core purpose, e.g., real-time collaboration / task tracking / analytics].
 
-For local development, the backend uses SQLite and creates `backend/chat.db`
-automatically. Set `DB_PATH` to change its location. For MySQL/TiDB, set
-`DB_HOST`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME`; `DB_PORT` defaults to
-`4000`. The configured database must already exist. Set `DB_SSL_CA` when your
-provider supplies a CA certificate. Tables and additive column migrations are
-applied at startup.
+Features
 
-For deployments, set stable `SECRET_KEY` and `JWT_SECRET_KEY` environment
-variables. If omitted, the backend generates a key at startup and existing
-sessions will need to sign in again after a restart.
+• User Authentication: Secure account registration and login flow.
+• Interactive Dashboard: Clean, responsive interface built for fast navigation.
+• REST API & Real-Time Updates: Seamless data syncing between the client and server.
 
-Run the backend with:
+Tech Stack
 
-```sh
-python backend/app.py
-```
+• Frontend: React, Vite
+• Backend: Python, Flask
+• Database: SQLite / MySQL
 
-## Run the application
+Getting Started
 
-Start the backend, then run the frontend in a second terminal:
 
-```sh
+1. Start the Backend
+
+bash
+cd backend
+pip install -r requirements.txt
+python app.py
+Use code with caution.
+
+2. Start the Frontend
+
+bash
 cd frontend
 npm install
 npm run dev
-```
+Use code with caution.
 
-The Vite development server proxies API and Socket.IO requests to the backend
-on port 5000. For a separately hosted backend, set `VITE_API_URL` to its
-origin before building. Signed-in users can search the directory, start private
-chats, create public group rooms, reply, react, and see typing, presence, unread
-counts, and message delivery/read receipts.
+Environment Variables
+
+Create a .env file in the root or backend directory and configure the following keys:
+• SECRET_KEY — Secret key for session management
+• JWT_SECRET_KEY — Key used to sign authentication tokens
+• DATABASE_URL — Connection string or path to your database
