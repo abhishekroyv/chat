@@ -8,7 +8,8 @@
   --violet-soft: #f0edff;
   --line: #ece9f4;
   --surface: #ffffff;
-  min-height: 100vh;
+  height: 100vh; /* Changed from min-height: 100vh */
+  overflow: hidden; /* Stops the browser window from stretching */
   display: flex;
   flex-direction: column;
   color: var(--ink);
@@ -17,6 +18,21 @@
     radial-gradient(ellipse at 92% 84%, #edb0dc, transparent 30rem),
     #160149;
 }
+
+.chat-layout {
+  width: min(2010px, calc(100% - 48px));
+  flex: 1;
+  min-height: 0; /* Crucial: overrides default grid sizing so children can scroll */
+  margin: 25px auto;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid #e9e5f1;
+  border-radius: 24px;
+  background: #fff;
+}
+
+
 
 .home_topbar {
   min-height: 66px;
@@ -491,21 +507,6 @@
   background: #fff0f1;
 }
 
-.chat-layout {
-  width: min(1810px, calc(100% - 48px));
-  min-height: 680px;
-  max-height: calc(100svh - 132px);
-  flex: 1;
-  margin: 25px auto;
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  overflow: hidden;
-  border: 1px solid #e9e5f1;
-  border-radius: 22px;
-  background: var(--surface)
-  background-color#0f0047 #ffffff;
-  box-shadow: 0 24px 70px rgba(49, 39, 78, 0.1);
-}
 
 .sidebar {
   min-height: 0;
