@@ -640,6 +640,7 @@ function App() {
                 <li className="empty-state">
                   <span className="empty-icon">✦</span>
                   <p>Loading your conversation…</p>
+                  
                 </li>
               ) : messages.length === 0 ? (
                 <li className="empty-state">
@@ -708,12 +709,21 @@ function App() {
                 })
               )}
               <li aria-hidden="true" ref={messagesEndRef} />
+              <p aria-live="polite" className="typing-indicator">
+              {typingUsers.length === 1
+                ? `${typingUsers[0]} is typing…`
+                : typingUsers.length > 1
+                  ? `${typingUsers.slice(0, 2).join(' and ')} are typing…`
+                  : ''}
+            </p>
             </ol>
 
             <form className="message-composer" onSubmit={handleSendMessage}>
               <label className="sr-only" htmlFor="message-input">
                 Write a message to #{currentRoom}
+                
               </label>
+              
               <input
                 autoComplete="off"
                 id="message-input"
@@ -732,13 +742,7 @@ function App() {
                 <span aria-hidden="true">↗</span>
               </button>
             </form>
-            <p aria-live="polite" className={`composer-hint${typingUsers.length ? ' typing-hint' : ''}`}>
-              {typingUsers.length === 1
-                ? `${typingUsers[0]} is typing…`
-                : typingUsers.length > 1
-                  ? `${typingUsers.slice(0, 2).join(' and ')} are typing…`
-                  : 'Be kind. Make someone’s day.'}
-            </p>
+           
           </section>
         </main>
       )}
