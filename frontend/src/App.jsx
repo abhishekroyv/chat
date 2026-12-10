@@ -4,7 +4,7 @@ import './App.css';
 import Crosshair from './Crosshair';
 
 const BACKEND_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+  import.meta.env.VITE_API_URL || ''
 ).replace(/\/+$/, '');
 
 const DEFAULT_ROOMS = ['general','random'];
@@ -59,7 +59,7 @@ function App() {
   useEffect(() => {
     if (!token) return undefined;
 
-    const socket = io(BACKEND_URL, {
+    const socket = io(BACKEND_URL || undefined, {
       transports: ['websocket', 'polling'],
     });
     socketRef.current = socket;
@@ -86,7 +86,18 @@ function App() {
 
     socket.on('receive_message', (message) => {
       if (message.room !== currentRoomRef.current) return;
-      setMessages((currentMessages) => [...currentMessages, message]);
+      setMessages((currentMessages) => {
+        if (
+          message.message_id != null &&
+          currentMessages.some(
+            (currentMessage) =>
+              String(currentMessage.message_id) === String(message.message_id),
+          )
+        ) {
+          return currentMessages;
+        }
+        return [...currentMessages, message];
+      });
     });
 
     socket.on('message_deleted', ({ message_id: messageId } = {}) => {
@@ -257,11 +268,13 @@ function App() {
       return;
     }
 
-    socket.emit('send_message', {
-      room: currentRoom,
-      sender: currentUser,
-      text,
-    });
+    socket.emit(
+      'send_message',
+      { room: currentRoom, sender: currentUser, text },
+      (response) => {
+        if (response?.error) setError(response.error);
+      },
+    );
     setMessageInput('');
     setError('');
   };

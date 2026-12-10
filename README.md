@@ -6,6 +6,10 @@ The backend uses SQLite and creates `backend/chat.db` automatically. It does
 not require a separate database server or credentials. Set `DB_PATH` only if
 you want to store the database file at a different location.
 
+For deployments, set stable `SECRET_KEY` and `JWT_SECRET_KEY` environment
+variables. If omitted, the backend generates a key at startup and existing
+sessions will need to sign in again after a restart.
+
 Run the backend with:
 
 ```sh

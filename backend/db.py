@@ -1,56 +1,34 @@
 import os
-import mysql.connector
-from mysql.connector import errorcode
+import sqlite3
+from pathlib import Path
 from werkzeug.security import check_password_hash, generate_password_hash
 
-DB_CONFIG = {
-    "host": os.environ.get("DB_HOST", "gateway01.ap-southeast-1.prod.aws.tidbcloud.com"),
-    "port": int(os.environ.get("DB_PORT", 4000)),
-    "user": os.environ.get("DB_USER", "3ZdJLwGBxJkF5dW.root"),
-    "password": os.environ.get("DB_PASSWORD", "7v0Yh6RuV1E617lw"),
-    "database": os.environ.get("DB_NAME", "test"),
-}
+DB_PATH = Path(os.environ.get("DB_PATH", Path(__file__).with_name("chat.db")))
 
 
-def get_db_connection(include_db=True):
-    config = DB_CONFIG.copy()
-    if not include_db:
-        config.pop("database", None)
-    return mysql.connector.connect(**config)
+def get_db_connection():
+    connection = sqlite3.connect(DB_PATH, timeout=10)
+    connection.row_factory = sqlite3.Row
+    return connection
 
 
 def init_db():
-
-    connection = get_db_connection(include_db=False)
-    cursor = connection.cursor()
-    db_name = DB_CONFIG["database"]
-    cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{db_name}`")
-    cursor.close()
-    connection.close()
-
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = get_db_connection()
-    cursor = connection.cursor()
-
-    cursor.execute("""
+    connection.executescript("""
         CREATE TABLE IF NOT EXISTS users (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            username VARCHAR(255) UNIQUE NOT NULL,
-            password_hash VARCHAR(255) NOT NULL
-        )
-    """)
-
-    cursor.execute("""
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS messages (
-            id INT AUTO_INCREMENT PRIMARY KEY,
-            room VARCHAR(255) NOT NULL,
-            sender VARCHAR(255) NOT NULL,
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            room TEXT NOT NULL,
+            sender TEXT NOT NULL,
             text TEXT NOT NULL,
-            timestamp VARCHAR(50) NOT NULL
-        )
+            timestamp TEXT NOT NULL
+        );
     """)
-
-    connection.commit()
-    cursor.close()
     connection.close()
 
 
@@ -59,12 +37,12 @@ def create_user(username, password):
     cursor = conn.cursor()
     try:
         cursor.execute(
-            "INSERT INTO users (username, password_hash) VALUES (%s, %s)",
+            "INSERT INTO users (username, password_hash) VALUES (?, ?)",
             (username, generate_password_hash(password)),
         )
         conn.commit()
         return True
-    except mysql.connector.IntegrityError:
+    except sqlite3.IntegrityError:
         return False
     finally:
         cursor.close()
@@ -73,9 +51,9 @@ def create_user(username, password):
 
 def verify_user(username, password):
     conn = get_db_connection()
-    cursor = conn.cursor(dictionary=True)
+    cursor = conn.cursor()
     cursor.execute(
-        "SELECT * FROM users WHERE username = %s",
+        "SELECT * FROM users WHERE username = ?",
         (username,),
     )
     user = cursor.fetchone()
@@ -89,7 +67,7 @@ def save_message(room, sender, text, timestamp):
     cursor = conn.cursor()
     cursor.execute(
         "INSERT INTO messages (room, sender, text, timestamp) "
-        "VALUES (%s, %s, %s, %s)",
+        "VALUES (?, ?, ?, ?)",
         (room, sender, text, timestamp),
     )
     message_id = cursor.lastrowid
@@ -104,17 +82,17 @@ def fetch_messages(room):
     cursor = conn.cursor()
     cursor.execute(
         "SELECT id, sender, text, timestamp FROM messages "
-        "WHERE room = %s ORDER BY id ASC",
+        "WHERE room = ? ORDER BY id ASC",
         (room,),
     )
     messages = [
         {
-            "message_id": message_id,
-            "sender": sender,
-            "text": text,
-            "timestamp": timestamp,
+            "message_id": row["id"],
+            "sender": row["sender"],
+            "text": row["text"],
+            "timestamp": row["timestamp"],
         }
-        for message_id, sender, text, timestamp in cursor.fetchall()
+        for row in cursor.fetchall()
     ]
     cursor.close()
     conn.close()
@@ -126,7 +104,7 @@ def delete_message(message_id, sender):
     cursor = conn.cursor()
     try:
         cursor.execute(
-            "DELETE FROM messages WHERE id = %s AND sender = %s",
+            "DELETE FROM messages WHERE id = ? AND sender = ?",
             (message_id, sender),
         )
         deleted = cursor.rowcount > 0

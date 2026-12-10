@@ -1,3 +1,5 @@
+import os
+import secrets
 from datetime import datetime
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -13,20 +15,28 @@ from db import (
 )
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = "secret-key"
-app.config["JWT_SECRET_KEY"] = "jwt-secret-key"
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["JWT_SECRET_KEY"] = (
+    os.environ.get("JWT_SECRET_KEY") or app.config["SECRET_KEY"]
+)
 
 CORS(app)
 jwt = JWTManager(app)
-socketio = SocketIO(app, cors_allowed_origins="*")
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
+
 
 init_db()
 
 @app.route("/api/register", methods=["POST"])
 def register():
-    data = request.json
-    username = data.get("username", "").strip()
-    password = data.get("password", "").strip()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
+    username = data.get("username", "")
+    password = data.get("password", "")
+    if not isinstance(username, str) or not isinstance(password, str):
+        return jsonify({"error": "Username and password must be text"}), 400
+    username, password = username.strip(), password.strip()
 
     if not username or not password:
         return jsonify({"error": "Username and password are required"}), 400
@@ -37,9 +47,14 @@ def register():
 
 @app.route("/api/login", methods=["POST"])
 def login():
-    data = request.json
-    username = data.get("username", "").strip()
-    password = data.get("password", "").strip()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
+    username = data.get("username", "")
+    password = data.get("password", "")
+    if not isinstance(username, str) or not isinstance(password, str):
+        return jsonify({"error": "Username and password must be text"}), 400
+    username, password = username.strip(), password.strip()
 
     if not verify_user(username, password):
         return jsonify({"error": "Invalid username or password"}), 401
@@ -56,20 +71,40 @@ def get_messages(room):
 
 @socketio.on('join')
 def on_join(data):
-    join_room(data['room'])
+    room = data.get('room') if isinstance(data, dict) else None
+    if isinstance(room, str) and room.strip():
+        join_room(room.strip())
 
 @socketio.on('leave')
 def on_leave(data):
-    leave_room(data['room'])
+    room = data.get('room') if isinstance(data, dict) else None
+    if isinstance(room, str) and room.strip():
+        leave_room(room.strip())
 
 @socketio.on("send_message")
 def on_send_message(data):
-    room = data["room"]
-    sender = data["sender"]
-    text = data["text"]
+    if not isinstance(data, dict):
+        return {"error": "Invalid message."}
+
+    room = data.get("room")
+    sender = data.get("sender")
+    text = data.get("text")
+    if not all(isinstance(value, str) for value in (room, sender, text)):
+        return {"error": "Room, sender, and message are required."}
+
+    room, sender, text = room.strip(), sender.strip(), text.strip()
+    if not room or len(room) > 100 or not sender or len(sender) > 255:
+        return {"error": "Room or sender is invalid."}
+    if not text or len(text) > 2000:
+        return {"error": "Messages must be between 1 and 2000 characters."}
+
     timestamp = datetime.now().strftime("%I:%M %p")
 
-    message_id = save_message(room, sender, text, timestamp)
+    try:
+        message_id = save_message(room, sender, text, timestamp)
+    except Exception:
+        app.logger.exception("Could not save chat message")
+        return {"error": "Message could not be saved. Please try again."}
 
     emit("receive_message", {
         "message_id": message_id,
@@ -78,6 +113,7 @@ def on_send_message(data):
         "text": text,
         "timestamp": timestamp
     }, to=room)
+    return {"message_id": message_id}
 
 
 @socketio.on("delete_message")
@@ -89,4 +125,5 @@ def on_delete_message(data):
         emit("message_deleted", {"message_id": message_id}, to=data["room"])
 
 if __name__ == '__main__':
-    socketio.run(app, port=5000, debug=True)
+    socketio.run(app, host="0.0.0.0", port=5000, debug=True)
+
