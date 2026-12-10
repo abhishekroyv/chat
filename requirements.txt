@@ -3,3 +3,4 @@ Flask-Cors
 Flask-SocketIO
 Flask-JWT-Extended
 Werkzeug
+mysql-connector-python

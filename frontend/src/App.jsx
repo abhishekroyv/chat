@@ -1,404 +1,748 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import './App.css';
-import Crosshair from './Crosshair';
+import ChatWindow from './ChatWindow';
+import CommandPalette from './CommandPalette';
+import ConversationDrawer from './ConversationDrawer';
+import NavigationRail from './NavigationRail';
+import Sidebar from './Sidebar';
 
-const BACKEND_URL = (
-  import.meta.env.VITE_API_URL || ''
-).replace(/\/+$/, '');
+const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
-const DEFAULT_ROOMS = ['general','random'];
+async function apiRequest(path, token, options = {}) {
+  const headers = { ...options.headers };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  const response = await fetch(`${BACKEND_URL}${path}`, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || data.message || 'The request could not be completed');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
 
+function encodeAttachment(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      resolve({
+        filename: file.name,
+        mime_type: file.type,
+        data: dataUrl.split(',', 2)[1] || '',
+      });
+    };
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+}
 
-function App() {
-  const [isRegisterPage, setIsRegisterPage] = useState(false);
+function AuthPage({ onSubmit, isRegisterPage, onToggle, error, notice, isSubmitting }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [token, setToken] = useState(() => localStorage.getItem('token') || '');
-  const [currentUser, setCurrentUser] = useState(
-    () => localStorage.getItem('username') || '',
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const success = await onSubmit(username.trim(), password, isRegisterPage);
+    if (success) {
+      setPassword('');
+      if (isRegisterPage) setUsername('');
+    }
+  };
+
+  return (
+    <main className="auth-screen">
+      <section className="auth-panel">
+        <div className="auth-brand">
+          <span className="brand-mark" aria-hidden="true">R</span>
+          <span>reishi</span>
+        </div>
+        <p className="auth-kicker">A QUIETER KIND OF CONNECTION</p>
+        <h1>{isRegisterPage ? 'Make room for good conversation.' : 'Good to have you back.'}</h1>
+        <p className="auth-intro-copy">Private conversations, familiar faces, and the small moments worth sharing.</p>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        {notice && <p className="auth-notice" role="status">{notice}</p>}
+        <form className="auth-form" onSubmit={submit}>
+          <label htmlFor="username">Username
+            <input autoComplete="username" id="username" maxLength={100} onChange={(event) => setUsername(event.target.value)} required value={username} />
+          </label>
+          <label htmlFor="password">Password
+            <input autoComplete={isRegisterPage ? 'new-password' : 'current-password'} id="password" maxLength={256} onChange={(event) => setPassword(event.target.value)} required type="password" value={password} />
+          </label>
+          <button className="auth-submit" disabled={isSubmitting} type="submit">
+            {isSubmitting ? 'Please wait…' : isRegisterPage ? 'Create account' : 'Sign in'}
+            <span aria-hidden="true">↗</span>
+          </button>
+        </form>
+        <p className="auth-toggle">
+          {isRegisterPage ? 'Already have an account?' : 'New here?'}
+          <button onClick={onToggle} type="button">{isRegisterPage ? 'Sign in' : 'Create an account'}</button>
+        </p>
+      </section>
+      <aside className="auth-aside" aria-hidden="true">
+        <span className="auth-aside-label">TODAY, IN YOUR CORNER</span>
+        <div className="auth-note note-one"><span className="note-avatar">M</span><p><strong>Maya</strong><span>Made it home. Tea is on.</span></p><time>now</time></div>
+        <div className="auth-note note-two"><span className="note-avatar note-avatar-alt">J</span><p><strong>Jordan</strong><span>Save me a seat for Sunday.</span></p><time>4m</time></div>
+        <span className="auth-aside-caption">Make time for the people who make a place feel like yours.</span>
+      </aside>
+    </main>
   );
+}
+
+function App() {
+  const [theme, setTheme] = useState(() => localStorage.getItem('reishi-theme') || 'light');
+  const [isRegisterPage, setIsRegisterPage] = useState(false);
+  const [token, setToken] = useState(() => localStorage.getItem('token') || '');
+  const [currentUser, setCurrentUser] = useState(() => localStorage.getItem('username') || '');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const [rooms, setRooms] = useState(DEFAULT_ROOMS);
-  const [currentRoom, setCurrentRoom] = useState('general');
-  const [customRoom, setCustomRoom] = useState('');
+  const [connectionState, setConnectionState] = useState(token ? 'connecting' : 'disconnected');
+  const [conversations, setConversations] = useState([]);
+  const [activeRoom, setActiveRoom] = useState('');
   const [messages, setMessages] = useState([]);
-  const [messageInput, setMessageInput] = useState('');
-  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
-  const [connectionState, setConnectionState] = useState(() =>
-    localStorage.getItem('token') ? 'connecting' : 'disconnected',
-  );
-  const [deletingMessageIds, setDeletingMessageIds] = useState(() => new Set());
+  const [directoryUsers, setDirectoryUsers] = useState([]);
+  const [directorySearch, setDirectorySearch] = useState('');
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [typingUsers, setTypingUsers] = useState([]);
+  const [replyTarget, setReplyTarget] = useState(null);
+  const [mobileView, setMobileView] = useState('sidebar');
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
+  const [commandUsers, setCommandUsers] = useState([]);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [pinnedMessages, setPinnedMessages] = useState({});
+  const [copyNotice, setCopyNotice] = useState('');
+  const copyNoticeTimeoutRef = useRef(null);
 
   const socketRef = useRef(null);
-  const messagesEndRef = useRef(null);
-  const currentRoomRef = useRef(currentRoom);
-  const activeRoomRef = useRef(null);
-  const loadedRoomRef = useRef(null);
-  const deleteTimeoutsRef = useRef(new Map());
+  const roomRef = useRef('');
+  const joinedRoomRef = useRef('');
+  const typingTimersRef = useRef(new Map());
+  const loadedLastMessageRef = useRef(null);
+  const readCursorsRef = useRef(new Map());
   const typingTimeoutRef = useRef(null);
+  const attachmentUrlCacheRef = useRef(new Map());
+  const attachmentObjectUrlsRef = useRef(new Set());
 
-  const stopTyping = useCallback((room) => {
+  const activeConversation = conversations.find((item) => item.room === activeRoom) || null;
+
+  const hydrateMessage = useCallback(async (message) => {
+    if (!message.attachments?.length) return message;
+    const attachments = await Promise.all(message.attachments.map(async (attachment) => {
+      const cachedUrl = attachmentUrlCacheRef.current.get(attachment.attachment_id);
+      if (cachedUrl) return { ...attachment, preview_url: cachedUrl };
+      try {
+        const response = await fetch(`${BACKEND_URL}${attachment.url}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) return { ...attachment, preview_url: '' };
+        const objectUrl = URL.createObjectURL(await response.blob());
+        attachmentUrlCacheRef.current.set(attachment.attachment_id, objectUrl);
+        attachmentObjectUrlsRef.current.add(objectUrl);
+        return { ...attachment, preview_url: objectUrl };
+      } catch {
+        return { ...attachment, preview_url: '' };
+      }
+    }));
+    return { ...message, attachments };
+  }, [token]);
+
+  const hydrateMessages = useCallback(
+    (items) => Promise.all(items.map(hydrateMessage)),
+    [hydrateMessage],
+  );
+
+  useEffect(() => {
+    localStorage.setItem('reishi-theme', theme);
+  }, [theme]);
+
+  useEffect(() => () => {
+    if (copyNoticeTimeoutRef.current) clearTimeout(copyNoticeTimeoutRef.current);
+  }, []);
+
+  useEffect(() => {
+    const handleShortcut = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandQuery('');
+        setCommandOpen(true);
+      } else if (event.key === 'Escape') {
+        setCommandOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
+
+  useEffect(() => {
+    if (!commandOpen || !commandQuery.trim() || !token) return undefined;
+    let active = true;
+    const timeout = setTimeout(() => {
+      apiRequest(`/api/users?search=${encodeURIComponent(commandQuery.trim())}`, token)
+        .then((items) => { if (active) setCommandUsers(items); })
+        .catch((loadError) => { if (active) setError(loadError.message); });
+    }, 140);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [commandOpen, commandQuery, token]);
+
+  const stopTyping = useCallback((room = activeRoom) => {
     if (typingTimeoutRef.current) {
       clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = null;
     }
     const socket = socketRef.current;
-    if (socket?.connected && room && currentUser) {
-      socket.emit('stop_typing', { room, username: currentUser });
+    if (socket?.connected && room) socket.emit('stop_typing', { room });
+  }, [activeRoom]);
+
+  const handleTyping = useCallback((isTyping) => {
+    const socket = socketRef.current;
+    if (!socket?.connected || !activeRoom) return;
+    if (!isTyping) {
+      stopTyping(activeRoom);
+      return;
     }
-  }, [currentUser]);
+    socket.emit('typing', { room: activeRoom });
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => {
+      socket.emit('stop_typing', { room: activeRoom });
+      typingTimeoutRef.current = null;
+    }, 2000);
+  }, [activeRoom, stopTyping]);
 
-  useEffect(() => {
-    currentRoomRef.current = currentRoom;
-  }, [currentRoom]);
+  const refreshConversations = useCallback(async () => {
+    if (!token) return [];
+    const items = await apiRequest('/api/conversations', token);
+    setConversations(items);
+    setActiveRoom((current) => items.some((item) => item.room === current)
+      ? current
+      : items[0]?.room || '');
+    return items;
+  }, [token]);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  const logout = useCallback(() => {
+    stopTyping(activeRoom);
+    localStorage.removeItem('token');
+    localStorage.removeItem('username');
+    setToken('');
+    setCurrentUser('');
+    setConversations([]);
+    setMessages([]);
+    setDirectoryUsers([]);
+    setActiveRoom('');
+    setOnlineUsers([]);
+    setTypingUsers([]);
+    setReplyTarget(null);
+    setPinnedMessages({});
+    setConnectionState('disconnected');
+    setError('');
+    setNotice('');
+    for (const objectUrl of attachmentObjectUrlsRef.current) URL.revokeObjectURL(objectUrl);
+    attachmentObjectUrlsRef.current.clear();
+    attachmentUrlCacheRef.current.clear();
+  }, [activeRoom, stopTyping]);
 
-  useEffect(
-    () => () => {
-      deleteTimeoutsRef.current.forEach((timeout) => clearTimeout(timeout));
-      deleteTimeoutsRef.current.clear();
-      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    },
-    [],
-  );
+  const handleAuthSubmit = async (username, password, registerMode) => {
+    setError('');
+    setNotice('');
+    setIsSubmitting(true);
+    try {
+      const data = await apiRequest(`/api/${registerMode ? 'register' : 'login'}`, '', {
+        method: 'POST',
+        body: JSON.stringify({ username, password }),
+      });
+      if (registerMode) {
+        setIsRegisterPage(false);
+        setNotice('Account created. Sign in to continue.');
+        return true;
+      }
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('username', data.username || username);
+      setToken(data.token);
+      setCurrentUser(data.username || username);
+      setConnectionState('connecting');
+      return true;
+    } catch (authError) {
+      setError(authError.message || 'Could not reach the server. Check that the backend is running.');
+      return false;
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     if (!token) return undefined;
+    let active = true;
+    apiRequest('/api/conversations', token)
+      .then((items) => {
+        if (!active) return;
+        setConversations(items);
+        setActiveRoom((current) => items.some((item) => item.room === current)
+          ? current
+          : items[0]?.room || '');
+      })
+      .catch((loadError) => {
+        if (!active) return;
+        if (loadError.status === 401 || loadError.status === 422) logout();
+        else setError(loadError.message);
+      });
+    return () => { active = false; };
+  }, [logout, token]);
 
+  useEffect(() => {
+    if (!token || !directorySearch.trim()) return undefined;
+    let active = true;
+    const timeout = setTimeout(() => {
+      apiRequest(`/api/users?search=${encodeURIComponent(directorySearch.trim())}`, token)
+        .then((users) => { if (active) setDirectoryUsers(users); })
+        .catch((loadError) => {
+          if (!active) return;
+          if (loadError.status === 401 || loadError.status === 422) logout();
+          else setError(loadError.message);
+        });
+    }, 180);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [directorySearch, logout, token]);
+
+  useEffect(() => {
+    if (!token) return undefined;
     const socket = io(BACKEND_URL || undefined, {
-      transports: ['websocket', 'polling'],
+      auth: { token },
     });
     socketRef.current = socket;
 
     socket.on('connect', () => {
       setConnectionState('connected');
       setError('');
-
-      const room = loadedRoomRef.current;
-      if (room) {
-        socket.emit('join', { room, username: currentUser });
-        activeRoomRef.current = room;
+      if (roomRef.current) {
+        const room = roomRef.current;
+        socket.emit('join', { room }, (result) => {
+          if (result?.error) setError(result.error);
+          else {
+            joinedRoomRef.current = room;
+            if (loadedLastMessageRef.current != null) {
+              socket.emit('mark_read', { room, message_id: loadedLastMessageRef.current });
+            }
+          }
+        });
       }
     });
-
     socket.on('disconnect', () => {
       setConnectionState('disconnected');
       setOnlineUsers([]);
       setTypingUsers([]);
+      joinedRoomRef.current = '';
     });
-
     socket.on('connect_error', (socketError) => {
       setConnectionState('disconnected');
-      setOnlineUsers([]);
-      setTypingUsers([]);
       setError(`Chat connection failed: ${socketError.message}`);
     });
-
+    socket.on('user_presence', ({ username, online, last_seen: lastSeen } = {}) => {
+      if (!username) return;
+      setDirectoryUsers((users) => users.map((user) => user.username === username
+        ? { ...user, online, last_seen: lastSeen }
+        : user));
+      setConversations((items) => items.map((item) => item.username === username
+        ? { ...item, online, last_seen: lastSeen }
+        : item));
+    });
     socket.on('room_presence', ({ room, users } = {}) => {
-      if (room !== currentRoomRef.current) return;
-      setOnlineUsers(Array.isArray(users) ? users : []);
+      if (room === roomRef.current) setOnlineUsers(Array.isArray(users) ? users : []);
     });
-
     socket.on('user_typing', ({ room, username } = {}) => {
-      if (room !== currentRoomRef.current || !username || username === currentUser) return;
+      if (room !== roomRef.current || !username || username === currentUser) return;
       setTypingUsers((users) => users.includes(username) ? users : [...users, username]);
+      const previous = typingTimersRef.current.get(username);
+      if (previous) clearTimeout(previous);
+      typingTimersRef.current.set(username, setTimeout(() => {
+        setTypingUsers((users) => users.filter((user) => user !== username));
+        typingTimersRef.current.delete(username);
+      }, 2000));
     });
-
     socket.on('user_stopped_typing', ({ room, username } = {}) => {
-      if (room !== currentRoomRef.current || !username) return;
+      if (room !== roomRef.current || !username) return;
+      const timeout = typingTimersRef.current.get(username);
+      if (timeout) clearTimeout(timeout);
+      typingTimersRef.current.delete(username);
       setTypingUsers((users) => users.filter((user) => user !== username));
     });
-
     socket.on('receive_message', (message) => {
-      if (message.room !== currentRoomRef.current) return;
-      setMessages((currentMessages) => {
-        if (
-          message.message_id != null &&
-          currentMessages.some(
-            (currentMessage) =>
-              String(currentMessage.message_id) === String(message.message_id),
-          )
-        ) {
-          return currentMessages;
+      if (message.room !== roomRef.current) return;
+      hydrateMessage(message).then((hydratedMessage) => {
+        if (hydratedMessage.room !== roomRef.current) return;
+        setMessages((items) => items.some((item) => item.message_id === hydratedMessage.message_id)
+          ? items
+          : [...items, hydratedMessage]);
+      });
+      setTypingUsers((users) => users.filter((user) => user !== message.sender));
+    });
+    socket.on('message_status', ({ room, statuses } = {}) => {
+      if (room !== roomRef.current || !Array.isArray(statuses)) return;
+      const updates = new Map(statuses.map((item) => [item.message_id, item.status]));
+      setMessages((items) => items.map((item) => updates.has(item.message_id)
+        ? { ...item, status: updates.get(item.message_id) }
+        : item));
+    });
+    socket.on('reaction_updated', (reaction) => {
+      if (reaction.room !== roomRef.current) return;
+      setMessages((items) => items.map((item) => {
+        if (item.message_id !== reaction.message_id) return item;
+        const remaining = (item.reactions || []).filter((entry) => entry.emoji !== reaction.emoji);
+        if (reaction.count > 0) {
+          remaining.push({
+            emoji: reaction.emoji,
+            count: reaction.count,
+            reacted: reaction.users?.includes(currentUser) || false,
+          });
         }
-        return [...currentMessages, message];
-      });
+        return { ...item, reactions: remaining };
+      }));
+    });
+    socket.on('message_deleted', ({ message_id: messageId, room } = {}) => {
+      if (room === roomRef.current) {
+        setMessages((items) => items.filter((item) => item.message_id !== messageId));
+        setPinnedMessages((items) => items[room]?.message_id === messageId
+          ? { ...items, [room]: null }
+          : items);
+      }
+    });
+    socket.on('pinned_message', ({ room, pinned_message: pinnedMessage } = {}) => {
+      if (!room) return;
+      setPinnedMessages((items) => ({ ...items, [room]: pinnedMessage || null }));
+    });
+    socket.on('conversation_activity', () => {
+      refreshConversations().catch((loadError) => setError(loadError.message));
     });
 
-    socket.on('message_deleted', ({ message_id: messageId } = {}) => {
-      if (messageId == null) return;
-
-      const messageKey = String(messageId);
-      setMessages((currentMessages) =>
-        currentMessages.filter(
-          (message) => String(message.message_id) !== messageKey,
-        ),
-      );
-      const timeout = deleteTimeoutsRef.current.get(messageKey);
-      if (timeout) clearTimeout(timeout);
-      deleteTimeoutsRef.current.delete(messageKey);
-      setDeletingMessageIds((currentIds) => {
-        const nextIds = new Set(currentIds);
-        nextIds.delete(messageKey);
-        return nextIds;
-      });
-    });
-
+    const typingTimers = typingTimersRef.current;
     return () => {
-      const activeRoom = activeRoomRef.current;
-      if (activeRoom) socket.emit('leave', { room: activeRoom, username: currentUser });
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      for (const timeout of typingTimers.values()) clearTimeout(timeout);
+      typingTimers.clear();
       socket.disconnect();
       socketRef.current = null;
-      activeRoomRef.current = null;
-      loadedRoomRef.current = null;
+      joinedRoomRef.current = '';
     };
-  }, [currentUser, token]);
+  }, [currentUser, hydrateMessage, refreshConversations, token]);
 
   useEffect(() => {
-    const previousRoom = activeRoomRef.current;
-    if (previousRoom && previousRoom !== currentRoom) {
-      stopTyping(previousRoom);
-      socketRef.current?.emit('leave', { room: previousRoom, username: currentUser });
-      activeRoomRef.current = null;
-    }
+    roomRef.current = activeRoom;
+    loadedLastMessageRef.current = null;
+    if (!token || !activeRoom) return undefined;
 
-    loadedRoomRef.current = null;
-
-    if (!token) {
-      return undefined;
-    }
-
-    const controller = new AbortController();
     let active = true;
-    const room = currentRoom;
-
-    const loadMessages = async () => {
-      setIsLoadingMessages(true);
-      try {
-        const response = await fetch(
-          `${BACKEND_URL}/api/messages/${encodeURIComponent(room)}`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-            signal: controller.signal,
-          },
-        );
-
-        if (response.status === 401 || response.status === 422) {
-          localStorage.removeItem('token');
-          localStorage.removeItem('username');
-          setToken('');
-          setCurrentUser('');
-          setMessages([]);
-          setConnectionState('disconnected');
-          setError('Your session expired. Please sign in again.');
-          return;
-        }
-
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(data.error || 'Could not load this room.');
-        }
-        if (!Array.isArray(data)) {
-          throw new Error('The server returned an invalid message history.');
-        }
+    const controller = new AbortController();
+    const previousRoom = joinedRoomRef.current;
+    const socket = socketRef.current;
+    if (previousRoom && previousRoom !== activeRoom && socket?.connected) {
+      socket.emit('leave', { room: previousRoom });
+      joinedRoomRef.current = '';
+    }
+    apiRequest(`/api/messages/${encodeURIComponent(activeRoom)}`, token, { signal: controller.signal })
+      .then(async (rawItems) => {
+        const items = await hydrateMessages(rawItems);
         if (!active) return;
-
-        setMessages(data);
-        loadedRoomRef.current = room;
-        const socket = socketRef.current;
-        if (socket?.connected) {
-          socket.emit('join', { room, username: currentUser });
-          activeRoomRef.current = room;
+        setMessages(items);
+        const latestId = items.at(-1)?.message_id;
+        loadedLastMessageRef.current = latestId ?? null;
+        const currentSocket = socketRef.current;
+        if (currentSocket?.connected) {
+          currentSocket.emit('join', { room: activeRoom }, (result) => {
+            if (!active) return;
+            if (result?.error) {
+              setError(result.error);
+              return;
+            }
+            joinedRoomRef.current = activeRoom;
+            if (latestId != null) currentSocket.emit('mark_read', { room: activeRoom, message_id: latestId });
+          });
         }
-      } catch (loadError) {
-        if (active && loadError.name !== 'AbortError') {
-          setError(loadError.message || 'Could not load this room.');
-        }
-      } finally {
-        if (active) setIsLoadingMessages(false);
-      }
-    };
-
-    loadMessages();
+      })
+      .catch((loadError) => {
+        if (!active || loadError.name === 'AbortError') return;
+        if (loadError.status === 401 || loadError.status === 422) logout();
+        else setError(loadError.message);
+      });
     return () => {
       active = false;
       controller.abort();
     };
-  }, [currentRoom, currentUser, stopTyping, token]);
+  }, [activeRoom, hydrateMessages, logout, token]);
 
-  const handleAuthSubmit = async (event) => {
-    event.preventDefault();
-    setError('');
-    setNotice('');
-    setIsSubmitting(true);
+  useEffect(() => {
+    if (!token || !activeRoom) return undefined;
+    let active = true;
+    apiRequest(`/api/pinned/${encodeURIComponent(activeRoom)}`, token)
+      .then((pinnedMessage) => {
+        if (active) setPinnedMessages((items) => ({ ...items, [activeRoom]: pinnedMessage }));
+      })
+      .catch((loadError) => { if (active && loadError.status !== 404) setError(loadError.message); });
+    return () => { active = false; };
+  }, [activeRoom, token]);
 
-    const endpoint = isRegisterPage ? 'register' : 'login';
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: username.trim(), password }),
-      });
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        setError(data.error || data.message || 'Authentication failed.');
-        return;
-      }
-
-      if (isRegisterPage) {
-        setIsRegisterPage(false);
-        setPassword('');
-        setNotice('Your account is ready. Sign in to join the conversation.');
-        return;
-      }
-
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('username', data.username || username.trim());
+  const handleSelectConversation = (conversation) => {
+    if (conversation.room !== activeRoom) {
+      stopTyping(activeRoom);
       setMessages([]);
+      setReplyTarget(null);
       setOnlineUsers([]);
       setTypingUsers([]);
-      setConnectionState('connecting');
-      setToken(data.token);
-      setCurrentUser(data.username || username.trim());
-      setPassword('');
-    } catch {
-      setError('Could not reach the server. Check that the backend is running.');
-    } finally {
-      setIsSubmitting(false);
+    }
+    setActiveRoom(conversation.room);
+    setInfoOpen(false);
+    setMobileView('chat');
+  };
+
+  const handleStartDirect = async (username) => {
+    try {
+      const direct = await apiRequest(`/api/direct-messages/${encodeURIComponent(username)}`, token, { method: 'POST' });
+      await refreshConversations();
+      stopTyping(activeRoom);
+      setMessages([]);
+      setReplyTarget(null);
+      setOnlineUsers([]);
+      setTypingUsers([]);
+      setActiveRoom(direct.room);
+      setDirectorySearch('');
+      setMobileView('chat');
+      setError('');
+    } catch (requestError) {
+      setError(requestError.message);
     }
   };
 
-  const handleRoomSwitch = (roomName) => {
-    const room = roomName.trim();
-    if (!room || room === currentRoom) {
-      setCustomRoom('');
-      return;
-    }
-
-    setRooms((currentRooms) =>
-      currentRooms.includes(room) ? currentRooms : [...currentRooms, room],
-    );
-    setMessages([]);
-    setError('');
-    setMessageInput('');
-    setOnlineUsers([]);
-    setTypingUsers([]);
-    setCurrentRoom(room);
-    setCustomRoom('');
-  };
-
-  const handleMessageInputChange = (event) => {
-    const value = event.target.value;
-    setMessageInput(value);
-    const socket = socketRef.current;
-    if (!socket?.connected) return;
-
-    if (!value.trim()) {
-      stopTyping(currentRoom);
-      return;
-    }
-
-    socket.emit('typing', { room: currentRoom, username: currentUser });
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-    typingTimeoutRef.current = setTimeout(() => {
-      socket.emit('stop_typing', { room: currentRoom, username: currentUser });
-      typingTimeoutRef.current = null;
-    }, 1200);
-  };
-
-  const handleSendMessage = (event) => {
-    event.preventDefault();
-    const text = messageInput.trim();
-    const socket = socketRef.current;
-
-    if (!text || !socket?.connected) {
-      if (!socket?.connected) setError('Reconnecting to chat. Please try again.');
-      return;
-    }
-
-    stopTyping(currentRoom);
-    socket.emit(
-      'send_message',
-      { room: currentRoom, sender: currentUser, text },
-      (response) => {
-        if (response?.error) setError(response.error);
-      },
-    );
-    setMessageInput('');
-    setError('');
-  };
-
-  const handleDeleteMessage = (messageId) => {
-    const socket = socketRef.current;
-    if (messageId == null || !socket?.connected) {
-      setError('Cannot delete this message while chat is disconnected.');
-      return;
-    }
-
-    if (!window.confirm('Delete this message? This cannot be undone.')) return;
-
-    const messageKey = String(messageId);
-    setError('');
-    setDeletingMessageIds((currentIds) => new Set(currentIds).add(messageKey));
-
-    const timeout = setTimeout(() => {
-      deleteTimeoutsRef.current.delete(messageKey);
-      setDeletingMessageIds((currentIds) => {
-        const nextIds = new Set(currentIds);
-        nextIds.delete(messageKey);
-        return nextIds;
+  const handleCreateGroup = async (room) => {
+    try {
+      const group = await apiRequest('/api/group-rooms', token, {
+        method: 'POST',
+        body: JSON.stringify({ room }),
       });
-      setError('The message could not be deleted. Please try again.');
-    }, 5000);
-    deleteTimeoutsRef.current.set(messageKey, timeout);
+      await refreshConversations();
+      stopTyping(activeRoom);
+      setMessages([]);
+      setReplyTarget(null);
+      setOnlineUsers([]);
+      setTypingUsers([]);
+      setActiveRoom(group.room);
+      setMobileView('chat');
+      setError('');
+      return true;
+    } catch (requestError) {
+      setError(requestError.message);
+      return false;
+    }
+  };
 
-    socket.emit('delete_message', {
-      message_id: messageId,
-      room: currentRoom,
-      sender: currentUser,
+  const handleSendMessage = async (text, replyToId, files = []) => {
+    const socket = socketRef.current;
+    if (!socket?.connected || !activeRoom) {
+      setError('Reconnecting. Your message has not been sent.');
+      return false;
+    }
+    let attachments;
+    try {
+      attachments = await Promise.all(files.map(encodeAttachment));
+    } catch (sendError) {
+      setError(sendError.message);
+      return false;
+    }
+    stopTyping(activeRoom);
+    return new Promise((resolve) => {
+      socket.emit('send_message', { room: activeRoom, text, reply_to_id: replyToId, attachments }, (result) => {
+        if (result?.error) {
+          setError(result.error);
+          resolve(false);
+          return;
+        }
+        setReplyTarget(null);
+        setError('');
+        resolve(true);
+      });
     });
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('username');
-    setToken('');
-    setCurrentUser('');
-    setMessages([]);
-    setOnlineUsers([]);
-    setTypingUsers([]);
-    deleteTimeoutsRef.current.forEach((timeout) => clearTimeout(timeout));
-    deleteTimeoutsRef.current.clear();
-    setDeletingMessageIds(new Set());
-    setConnectionState('disconnected');
-    setError('');
-    setNotice('');
+  const handleMarkRead = useCallback((messageId) => {
+    const socket = socketRef.current;
+    const room = roomRef.current;
+    const previousReadId = readCursorsRef.current.get(room) || 0;
+    if (socket?.connected && room && messageId != null && messageId > previousReadId) {
+      readCursorsRef.current.set(room, messageId);
+      socket.emit('mark_read', { room, message_id: messageId });
+      setConversations((items) => items.map((item) => item.room === room
+        ? { ...item, unread_count: 0 }
+        : item));
+    }
+  }, []);
+
+  const handleDeleteMessage = (message) => {
+    if (!window.confirm('Delete this message for everyone?')) return;
+    socketRef.current?.emit('delete_message', {
+      room: activeRoom,
+      message_id: message.message_id,
+    }, (result) => {
+      if (result?.error) setError(result.error);
+    });
+  };
+
+  const handleReaction = (messageId, emoji) => {
+    socketRef.current?.emit('react_message', { room: activeRoom, message_id: messageId, emoji }, (result) => {
+      if (result?.error) setError(result.error);
+    });
+  };
+
+  const handlePinMessage = (message) => {
+    const socket = socketRef.current;
+    if (!socket?.connected) {
+      setError('Reconnect before pinning messages.');
+      return;
+    }
+    const isPinned = pinnedMessages[activeRoom]?.message_id === message.message_id;
+    socket.emit(isPinned ? 'unpin_message' : 'pin_message', {
+      room: activeRoom,
+      message_id: message.message_id,
+    }, (result) => {
+      if (result?.error) setError(result.error);
+    });
+  };
+
+  const handleCopyMessage = async (message) => {
+    try {
+      await navigator.clipboard.writeText(message.text);
+      setCopyNotice('Message copied');
+      if (copyNoticeTimeoutRef.current) clearTimeout(copyNoticeTimeoutRef.current);
+      copyNoticeTimeoutRef.current = setTimeout(() => setCopyNotice(''), 1800);
+    } catch {
+      setError('Clipboard access is unavailable in this browser.');
+    }
   };
 
   const toggleAuthMode = () => {
-    setIsRegisterPage((isRegistering) => !isRegistering);
+    setIsRegisterPage((value) => !value);
     setError('');
     setNotice('');
   };
 
+  const handleDirectorySearch = (value) => {
+    setDirectorySearch(value);
+    if (!value.trim()) setDirectoryUsers([]);
+  };
+
+  const closeCommandPalette = () => {
+    setCommandOpen(false);
+    setCommandQuery('');
+    setCommandUsers([]);
+  };
+
+  const handleCommandStartDirect = (username) => {
+    closeCommandPalette();
+    handleStartDirect(username);
+  };
+
+  const jumpToMessage = (messageId) => {
+    closeCommandPalette();
+    setMobileView('chat');
+    requestAnimationFrame(() => {
+      document.getElementById(`message-${messageId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  };
+
+  if (!token) {
+    return (
+      <div className="theme-root" data-theme={theme}>
+        <AuthPage
+          error={error}
+          isRegisterPage={isRegisterPage}
+          isSubmitting={isSubmitting}
+          notice={notice}
+          onSubmit={handleAuthSubmit}
+          onToggle={toggleAuthMode}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="app-shell">
-      <Crosshair
-        color="#000000"
-        targetEffect="lock"
-        showCoordinates
-        clickPulse
+    <div className={`messenger-shell ${mobileView === 'chat' ? 'show-chat' : 'show-sidebar'}`} data-theme={theme}>
+      <div className={`messenger-layout${infoOpen ? ' with-info' : ''}`}>
+        <NavigationRail
+          currentUser={currentUser}
+          onOpenChats={() => setMobileView('sidebar')}
+          onOpenCommands={() => { setCommandQuery(''); setCommandOpen(true); }}
+        />
+        <Sidebar
+          activeRoom={activeRoom}
+          conversations={conversations}
+          currentUser={currentUser}
+          mobileHidden={mobileView === 'chat'}
+          onLogout={logout}
+          onToggleTheme={() => setTheme((value) => value === 'light' ? 'dark' : 'light')}
+          onCreateGroup={handleCreateGroup}
+          onSearchChange={handleDirectorySearch}
+          onSelectConversation={handleSelectConversation}
+          onStartDirect={handleStartDirect}
+          search={directorySearch}
+          theme={theme}
+          users={directoryUsers}
+        />
+        <ChatWindow
+          key={activeRoom}
+          connectionState={connectionState}
+          conversation={activeConversation}
+          currentUser={currentUser}
+          messages={messages}
+          onCopy={handleCopyMessage}
+          onBack={() => setMobileView('sidebar')}
+          onPinMessage={handlePinMessage}
+          onToggleInfo={() => setInfoOpen((value) => !value)}
+          onCancelReply={() => setReplyTarget(null)}
+          onDelete={handleDeleteMessage}
+          onMarkRead={handleMarkRead}
+          onReact={handleReaction}
+          onReply={setReplyTarget}
+          onSendMessage={handleSendMessage}
+          onTyping={handleTyping}
+          onlineUsers={onlineUsers}
+          replyTarget={replyTarget}
+          pinnedMessage={pinnedMessages[activeRoom] || null}
+          typingUsers={typingUsers}
+        />
+        {infoOpen && (
+          <ConversationDrawer
+            conversation={activeConversation}
+            messages={messages}
+            onClose={() => setInfoOpen(false)}
+            onlineUsers={onlineUsers}
+          />
+        )}
+      </div>
+      {error && (
+        <div className="app-toast" role="alert">
+          <span>{error}</span>
+          <button aria-label="Dismiss message" onClick={() => setError('')} type="button">×</button>
+        </div>
+      )}
+      {copyNotice && <div className="copy-toast" role="status">{copyNotice}</div>}
+      <CommandPalette
+        conversations={conversations}
+        messages={messages}
+        onClose={closeCommandPalette}
+        onJumpToMessage={jumpToMessage}
+        onQueryChange={setCommandQuery}
+        onSelectConversation={handleSelectConversation}
+        onStartDirect={handleCommandStartDirect}
+        open={commandOpen}
+        query={commandQuery}
+        users={commandUsers}
       />
+<<<<<<< HEAD
       
          
 
@@ -751,6 +1095,8 @@ function App() {
         <span>Reishi</span>
         <span>Make room for good conversation.</span>
       </footer>
+=======
+>>>>>>> 144f048 (Vigaram)
     </div>
   );
 }
