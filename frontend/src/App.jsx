@@ -364,7 +364,7 @@ function App() {
                 <span className="preview-avatar avatar-lilac">M</span>
                 <span className="preview-copy">
                   <strong>Sakilla</strong>
-                  <span>DONT BE SORRY</span>
+                  <span>DONT BE SORRY BE BETTER</span>
                 </span>
                 <span className="preview-time">now</span>
               </div>
