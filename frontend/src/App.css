@@ -757,6 +757,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .draft-attachment > img { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 8px; object-fit: cover; }
 .attachment-kind { width: 30px; height: 30px; display: grid; flex: 0 0 auto; place-items: center; border-radius: 9px; color: var(--accent); background: var(--surface-active); font-size: 14px; }
 .voice-kind { color: #397f70; background: #e6f4ee; }
+
+
 .draft-attachment-name { min-width: 0; flex: 1; display: grid; gap: 2px; }
 .draft-attachment-name strong { max-width: 150px; overflow: hidden; color: var(--text); font-size: 9px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .draft-attachment-name small { color: var(--faint); font-size: 8px; }
