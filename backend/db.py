@@ -358,12 +358,6 @@ def update_user_profile(username, new_username, bio):
                     f"UPDATE {table} SET {column} = ? WHERE {column} = ?",
                     (new_username, username),
                 )
-
-
-
-
-                
-
         connection.commit()
         return True
     except Exception as error:
