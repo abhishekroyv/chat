@@ -94,7 +94,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   place-items: center;
   border: 0;
   border-radius: 13px;
-<<<<<<< HEAD
+
   background: rgba(255, 255, 255, 0.75);
 }
 
@@ -355,8 +355,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 }
 
 .delete-pending {
-=======
->>>>>>> 144f048 (Vigaram)
+
   font-size: 15px;
   font-weight: 720;
 }
@@ -369,7 +368,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .rail-user { border-radius: 50%; color: #1e2c3f; background: var(--blush); font-size: 12px; }
 .messenger-layout.with-info { grid-template-columns: 64px 300px minmax(0, 1fr) 296px; }
 
-<<<<<<< HEAD
+
 .own-message .message-meta {
   color: rgba(0, 0, 0, 0.86);
   font-size: 10px;
@@ -378,7 +377,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 
 .message-meta time {
   color: #a09aad;
-=======
+
 .sidebar-pane {
   min-width: 0;
   min-height: 0;
@@ -417,12 +416,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .sidebar-heading { min-height: 82px; display: flex; align-items: center; justify-content: space-between; padding: 15px 20px 10px; }
 .section-overline, .directory-section h2, .conversation-list-heading h2, .new-group-form label {
   color: var(--faint);
->>>>>>> 144f048 (Vigaram)
+
   font-size: 9px;
   font-weight: 760;
   letter-spacing: 1.15px;
 }
-<<<<<<< HEAD
+
 
 .own-message .message-meta time {
   color: rgba(12, 12, 12, 0.68);
@@ -458,7 +457,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   height: 40px;
   flex: 1;
   padding: 0 11px;
-=======
+
 .sidebar-heading h1 { margin: 4px 0 0; color: var(--text); font-size: 22px; font-weight: 620; letter-spacing: 0; }
 .conversation-total { min-width: 25px; padding: 4px 7px; border-radius: 8px; color: var(--muted); background: var(--panel); font-size: 10px; text-align: center; }
 .search-control {
@@ -487,7 +486,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   align-items: center;
   gap: 10px;
   padding: 6px 8px;
->>>>>>> 144f048 (Vigaram)
+
   border: 0;
   text-align: left;
   background: transparent;
@@ -769,7 +768,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   .scroll-bottom span { display: none; }
 }
 
-<<<<<<< HEAD
+
 .app-footer span + span::before {
   content: '·';
   margin-right: 8px;
@@ -969,10 +968,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
   .composer-hint {
     margin-bottom: 11px;
   }
-=======
+
 @media (hover: none) {
   .message-tools { opacity: 1; pointer-events: auto; }
->>>>>>> 144f048 (Vigaram)
+
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1160,4 +1159,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 @media (max-width: 760px) {
   .messenger-layout.with-info { grid-template-columns: minmax(0, 1fr); }
   .conversation-drawer { position: fixed; inset: 0 0 0 auto; z-index: 20; width: min(340px, 90vw); box-shadow: -18px 0 50px rgba(30, 44, 63, 0.16); }
+}
+
+}
+}
 }

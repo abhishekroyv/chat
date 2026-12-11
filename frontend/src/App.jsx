@@ -742,7 +742,7 @@ function App() {
         query={commandQuery}
         users={commandUsers}
       />
-<<<<<<< HEAD
+
       
          
 
@@ -1095,8 +1095,7 @@ function App() {
         <span>Reishi</span>
         <span>Make room for good conversation.</span>
       </footer>
-=======
->>>>>>> 144f048 (Vigaram)
+
     </div>
   );
 }
