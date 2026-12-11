@@ -62,6 +62,8 @@ socketio = SocketIO(
 
 
 
+
+
 DEFAULT_ROOMS = ("general", "random")
 connected_users = {}
 user_sids = defaultdict(set)

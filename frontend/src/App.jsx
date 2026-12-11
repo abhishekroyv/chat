@@ -202,6 +202,9 @@ function ProfilePage({
               <button className="profile-edit" disabled={isLoading} onClick={() => setEditing(true)} type="button">
                   
 
+
+
+
                   
                 Edit profile
               </button>
