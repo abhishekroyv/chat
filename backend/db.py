@@ -94,7 +94,8 @@ def init_db():
                 id BIGINT AUTO_INCREMENT PRIMARY KEY,
                 username VARCHAR(255) NOT NULL UNIQUE,
                 password_hash VARCHAR(255) NOT NULL,
-                last_seen VARCHAR(50) NULL
+                last_seen VARCHAR(50) NULL,
+                bio TEXT NULL
             )""",
             """CREATE TABLE IF NOT EXISTS messages (
                 id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -162,7 +163,8 @@ def init_db():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
-                last_seen TEXT
+                last_seen TEXT,
+                bio TEXT
             )""",
             """CREATE TABLE IF NOT EXISTS messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -231,7 +233,10 @@ def init_db():
     connection.commit()
 
     migrations = {
-        "users": {"last_seen": "VARCHAR(50) NULL" if uses_mysql() else "TEXT"},
+        "users": {
+            "last_seen": "VARCHAR(50) NULL" if uses_mysql() else "TEXT",
+            "bio": "TEXT NULL" if uses_mysql() else "TEXT",
+        },
         "messages": {
             "status": "VARCHAR(16) NOT NULL DEFAULT 'sent'" if uses_mysql() else "TEXT NOT NULL DEFAULT 'sent'",
             "reply_to_id": "BIGINT NULL" if uses_mysql() else "INTEGER",
@@ -295,6 +300,77 @@ def verify_user(username, password):
     return bool(user and check_password_hash(user["password_hash"], password))
 
 
+def get_user_profile(username):
+    connection = get_db_connection()
+    cursor = _cursor(connection)
+    _execute(cursor, "SELECT username, last_seen, bio FROM users WHERE username = ?", (username,))
+    user = cursor.fetchone()
+    cursor.close()
+    connection.close()
+    return _row_dict(user) if user else None
+
+
+def update_user_profile(username, new_username, bio):
+    connection = get_db_connection()
+    cursor = _cursor(connection)
+    try:
+        _execute(cursor, "SELECT 1 FROM users WHERE username = ?", (username,))
+        if cursor.fetchone() is None:
+            return False
+        if new_username != username:
+            _execute(cursor, "SELECT 1 FROM users WHERE username = ?", (new_username,))
+            if cursor.fetchone() is not None:
+                return "taken"
+
+        _execute(
+            cursor,
+            "UPDATE users SET username = ?, bio = ? WHERE username = ?",
+            (new_username, bio, username),
+        )
+        if new_username != username:
+            _execute(
+                cursor,
+                "SELECT user_a, user_b FROM direct_conversations WHERE user_a = ? OR user_b = ?",
+                (username, username),
+            )
+            direct_pairs = cursor.fetchall()
+            for pair in direct_pairs:
+                user_a = new_username if pair["user_a"] == username else pair["user_a"]
+                user_b = new_username if pair["user_b"] == username else pair["user_b"]
+                user_a, user_b = sorted((user_a, user_b), key=str.casefold)
+                _execute(
+                    cursor,
+                    "UPDATE direct_conversations SET user_a = ?, user_b = ? WHERE user_a = ? AND user_b = ?",
+                    (user_a, user_b, pair["user_a"], pair["user_b"]),
+                )
+
+            for table, column in (
+                ("messages", "sender"),
+                ("message_attachments", "uploaded_by"),
+                ("group_rooms", "created_by"),
+                ("conversation_reads", "username"),
+                ("message_receipts", "recipient"),
+                ("message_reactions", "username"),
+                ("pinned_messages", "pinned_by"),
+            ):
+                _execute(
+                    cursor,
+                    f"UPDATE {table} SET {column} = ? WHERE {column} = ?",
+                    (new_username, username),
+                )
+
+        connection.commit()
+        return True
+    except Exception as error:
+        connection.rollback()
+        if (mysql is not None and isinstance(error, mysql.IntegrityError)) or isinstance(error, sqlite3.IntegrityError):
+            return "conflict"
+        raise
+    finally:
+        cursor.close()
+        connection.close()
+
+
 def list_users(username, search=""):
     connection = get_db_connection()
     cursor = _cursor(connection)
@@ -355,6 +431,12 @@ def create_direct_conversation(username_a, username_b):
         "INSERT IGNORE INTO direct_conversations (user_a, user_b, room, created_at) VALUES (?, ?, ?, ?)",
         (first, second, room, now),
     )
+    _execute(
+        cursor,
+        "SELECT room FROM direct_conversations WHERE user_a = ? AND user_b = ?",
+        (first, second),
+    )
+    room = cursor.fetchone()["room"]
     connection.commit()
     cursor.close()
     connection.close()

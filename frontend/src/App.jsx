@@ -12,7 +12,9 @@ const BACKEND_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 async function apiRequest(path, token, options = {}) {
   const headers = { ...options.headers };
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  if (options.body && !(options.body instanceof FormData) && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
   const response = await fetch(`${BACKEND_URL}${path}`, { ...options, headers });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -91,6 +93,125 @@ function AuthPage({ onSubmit, isRegisterPage, onToggle, error, notice, isSubmitt
   );
 }
 
+function ProfilePage({
+  currentUser,
+  profile,
+  connectionState,
+  isLoading,
+  isSaving,
+  onBack,
+  onLogout,
+  onSave,
+}) {
+  const [editing, setEditing] = useState(false);
+  const [bio, setBio] = useState(profile?.bio || '');
+  const [editUsername, setEditUsername] = useState(profile?.username || currentUser);
+  const isConnected = connectionState === 'connected';
+  const username = profile?.username || currentUser;
+  const lastSeen = profile?.last_seen
+    ? new Date(profile.last_seen).toLocaleString()
+    : 'Not available';
+
+  const handleCancel = () => {
+    setBio(profile?.bio || '');
+    setEditUsername(profile?.username || currentUser);
+    setEditing(false);
+  };
+
+  const handleSave = async (event) => {
+    event.preventDefault();
+    const saved = await onSave(editUsername.trim(), bio.trim());
+    if (saved) {
+      setBio(bio.trim());
+      setEditUsername(editUsername.trim());
+      setEditing(false);
+    }
+  };
+
+  return (
+    <main className="chat-window profile-page">
+      <header className="profile-header">
+        <button aria-label="Back to chats" className="profile-back" onClick={onBack} type="button">‹</button>
+        <div>
+          <p>YOUR ACCOUNT</p>
+          <h1>Profile</h1>
+        </div>
+      </header>
+      <div className="profile-content">
+        <section className="profile-card" aria-labelledby="profile-name">
+          <div className="profile-identity">
+            <span className="profile-avatar" aria-hidden="true">
+              {(username || '?').slice(0, 1).toUpperCase()}
+            </span>
+            <h2 id="profile-name">{username || 'Your profile'}</h2>
+            <p>Personal account</p>
+          </div>
+          <div className="profile-details">
+            {!editing && (
+              <div className="profile-detail">
+                <span>Username</span>
+                <strong>{isLoading ? 'Loading…' : profile?.username || 'Unavailable'}</strong>
+              </div>
+            )}
+            <div className="profile-detail">
+              <span>Connection</span>
+              <strong className="profile-connection">
+                <i className={isConnected ? 'online' : ''} />
+                {isConnected ? 'Connected' : connectionState === 'connecting' ? 'Connecting' : 'Offline'}
+              </strong>
+            </div>
+            {!isConnected && (
+              <div className="profile-detail">
+                <span>Last active</span>
+                <strong>{lastSeen}</strong>
+              </div>
+            )}
+          </div>
+          {editing ? (
+            <form className="profile-edit-form" onSubmit={handleSave}>
+              <label htmlFor="profile-username">Username</label>
+              <input
+                autoComplete="username"
+                id="profile-username"
+                maxLength={100}
+                onChange={(event) => setEditUsername(event.target.value)}
+                required
+                value={editUsername}
+              />
+              <label htmlFor="profile-bio">Bio</label>
+              <textarea
+                id="profile-bio"
+                maxLength={500}
+                onChange={(event) => setBio(event.target.value)}
+                placeholder="A little about you…"
+                rows={4}
+                value={bio}
+              />
+              <span className="profile-bio-count">{bio.length}/500</span>
+              <div className="profile-edit-actions">
+                <button className="profile-save" disabled={isSaving || isLoading} type="submit">
+                  {isSaving ? 'Saving…' : 'Save changes'}
+                </button>
+                <button className="profile-cancel" disabled={isSaving} onClick={handleCancel} type="button">Cancel</button>
+              </div>
+            </form>
+          ) : (
+            <section className="profile-bio">
+              <h3>Bio</h3>
+              <p>{profile?.bio || 'No bio added yet.'}</p>
+              <button className="profile-edit" disabled={isLoading} onClick={() => setEditing(true)} type="button">
+                
+                Edit profile
+              </button>
+            </section>
+          )}
+          <button className="profile-logout" onClick={onLogout} type="button">Sign out</button>
+        </section>
+      </div>
+    </main>
+  );
+}
+
 function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('reishi-theme') || 'light');
   const [isRegisterPage, setIsRegisterPage] = useState(false);
@@ -100,6 +221,10 @@ function App() {
   const [notice, setNotice] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [connectionState, setConnectionState] = useState(token ? 'connecting' : 'disconnected');
+  const [profile, setProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(Boolean(token));
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [activeRoom, setActiveRoom] = useState('');
   const [messages, setMessages] = useState([]);
@@ -158,6 +283,24 @@ function App() {
   useEffect(() => {
     localStorage.setItem('reishi-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    let active = true;
+    const loadProfile = async () => {
+      try {
+        const data = await apiRequest('/api/profile', token);
+        if (!active) return;
+        setProfile(data);
+      } catch (loadError) {
+        if (active) setError(loadError.message);
+      } finally {
+        if (active) setProfileLoading(false);
+      }
+    };
+    loadProfile();
+    return () => { active = false; };
+  }, [token]);
 
   useEffect(() => () => {
     if (copyNoticeTimeoutRef.current) clearTimeout(copyNoticeTimeoutRef.current);
@@ -231,6 +374,8 @@ function App() {
     localStorage.removeItem('username');
     setToken('');
     setCurrentUser('');
+    setProfile(null);
+    setProfileOpen(false);
     setConversations([]);
     setMessages([]);
     setDirectoryUsers([]);
@@ -263,6 +408,7 @@ function App() {
       }
       localStorage.setItem('token', data.token);
       localStorage.setItem('username', data.username || username);
+      setProfileLoading(true);
       setToken(data.token);
       setCurrentUser(data.username || username);
       setConnectionState('connecting');
@@ -489,6 +635,7 @@ function App() {
   }, [activeRoom, token]);
 
   const handleSelectConversation = (conversation) => {
+    setProfileOpen(false);
     if (conversation.room !== activeRoom) {
       stopTyping(activeRoom);
       setMessages([]);
@@ -502,6 +649,7 @@ function App() {
   };
 
   const handleStartDirect = async (username) => {
+    setProfileOpen(false);
     try {
       const direct = await apiRequest(`/api/direct-messages/${encodeURIComponent(username)}`, token, { method: 'POST' });
       await refreshConversations();
@@ -520,6 +668,7 @@ function App() {
   };
 
   const handleCreateGroup = async (room) => {
+    setProfileOpen(false);
     try {
       const group = await apiRequest('/api/group-rooms', token, {
         method: 'POST',
@@ -646,6 +795,51 @@ function App() {
     handleStartDirect(username);
   };
 
+  const handleOpenProfile = () => {
+    setProfileOpen(true);
+    setInfoOpen(false);
+    setMobileView('chat');
+  };
+
+  const handleSaveProfile = async (username, bio) => {
+    setProfileSaving(true);
+    const body = new FormData();
+    body.append('bio', bio);
+    body.append('username', username);
+    try {
+      const result = await apiRequest('/api/profile', token, {
+        method: 'PUT',
+        body,
+      });
+      setProfile(result.profile);
+      setCurrentUser(result.profile.username);
+      localStorage.setItem('username', result.profile.username);
+      localStorage.setItem('token', result.token);
+      setToken(result.token);
+      setDirectorySearch('');
+      setDirectoryUsers([]);
+      setCommandUsers([]);
+      setError('');
+      try {
+        setConversations(await apiRequest('/api/conversations', result.token));
+      } catch (refreshError) {
+        setError(`Username changed, but conversations could not refresh: ${refreshError.message}`);
+      }
+      return true;
+    } catch (saveError) {
+      if (saveError.status === 401 || saveError.status === 422) logout();
+      else setError(saveError.message);
+      return false;
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
+  const handleOpenChats = () => {
+    setProfileOpen(false);
+    setMobileView('sidebar');
+  };
+
   const jumpToMessage = (messageId) => {
     closeCommandPalette();
     setMobileView('chat');
@@ -671,11 +865,13 @@ function App() {
 
   return (
     <div className={`messenger-shell ${mobileView === 'chat' ? 'show-chat' : 'show-sidebar'}`} data-theme={theme}>
-      <div className={`messenger-layout${infoOpen ? ' with-info' : ''}`}>
+      <div className={`messenger-layout${infoOpen && !profileOpen ? ' with-info' : ''}`}>
         <NavigationRail
           currentUser={currentUser}
-          onOpenChats={() => setMobileView('sidebar')}
+          onOpenChats={handleOpenChats}
           onOpenCommands={() => { setCommandQuery(''); setCommandOpen(true); }}
+          onOpenProfile={handleOpenProfile}
+          profileActive={profileOpen}
         />
         <Sidebar
           activeRoom={activeRoom}
@@ -692,29 +888,43 @@ function App() {
           theme={theme}
           users={directoryUsers}
         />
-        <ChatWindow
-          key={activeRoom}
-          connectionState={connectionState}
-          conversation={activeConversation}
-          currentUser={currentUser}
-          messages={messages}
-          onCopy={handleCopyMessage}
-          onBack={() => setMobileView('sidebar')}
-          onPinMessage={handlePinMessage}
-          onToggleInfo={() => setInfoOpen((value) => !value)}
-          onCancelReply={() => setReplyTarget(null)}
-          onDelete={handleDeleteMessage}
-          onMarkRead={handleMarkRead}
-          onReact={handleReaction}
-          onReply={setReplyTarget}
-          onSendMessage={handleSendMessage}
-          onTyping={handleTyping}
-          onlineUsers={onlineUsers}
-          replyTarget={replyTarget}
-          pinnedMessage={pinnedMessages[activeRoom] || null}
-          typingUsers={typingUsers}
-        />
-        {infoOpen && (
+        {profileOpen ? (
+          <ProfilePage
+            key={profile?.username || 'profile-pending'}
+            connectionState={connectionState}
+            currentUser={currentUser}
+            isLoading={profileLoading}
+            isSaving={profileSaving}
+            onBack={handleOpenChats}
+            onLogout={logout}
+            onSave={handleSaveProfile}
+            profile={profile}
+          />
+        ) : (
+          <ChatWindow
+            key={activeRoom}
+            connectionState={connectionState}
+            conversation={activeConversation}
+            currentUser={currentUser}
+            messages={messages}
+            onCopy={handleCopyMessage}
+            onBack={() => setMobileView('sidebar')}
+            onPinMessage={handlePinMessage}
+            onToggleInfo={() => setInfoOpen((value) => !value)}
+            onCancelReply={() => setReplyTarget(null)}
+            onDelete={handleDeleteMessage}
+            onMarkRead={handleMarkRead}
+            onReact={handleReaction}
+            onReply={setReplyTarget}
+            onSendMessage={handleSendMessage}
+            onTyping={handleTyping}
+            onlineUsers={onlineUsers}
+            replyTarget={replyTarget}
+            pinnedMessage={pinnedMessages[activeRoom] || null}
+            typingUsers={typingUsers}
+          />
+        )}
+        {infoOpen && !profileOpen && (
           <ConversationDrawer
             conversation={activeConversation}
             messages={messages}

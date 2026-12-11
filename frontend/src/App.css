@@ -103,8 +103,49 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 .rail-action.active { color: var(--accent); background: var(--surface-active); }
 .rail-action span { font-size: 19px; line-height: 1; }
 .rail-spacer { flex: 1; }
-.rail-user { border-radius: 50%; color: #1e2c3f; background: var(--blush); font-size: 12px; }
+.rail-user { border-radius: 50%; color: #1e2c3f; background: var(--blush); font-size: 12px; cursor: pointer; transition: box-shadow 140ms ease, transform 140ms ease; }
+.rail-user:hover, .rail-user.active { transform: translateY(-1px); box-shadow: 0 0 0 3px var(--surface-active); }
+.rail-user:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .messenger-layout.with-info { grid-template-columns: 64px 300px minmax(0, 1fr) 296px; }
+
+.profile-page { overflow-y: auto; }
+.profile-header { min-height: 76px; display: flex; align-items: center; gap: 14px; padding: 14px clamp(18px, 4vw, 42px); border-bottom: 1px solid var(--line); background: var(--panel); }
+.profile-back { width: 36px; height: 36px; border: 0; border-radius: 11px; color: var(--muted); background: transparent; font-size: 27px; line-height: 1; cursor: pointer; }
+.profile-back:hover { color: var(--accent); background: var(--surface-hover); }
+.profile-header p { margin: 0 0 4px; color: var(--faint); font-size: 9px; font-weight: 750; letter-spacing: 0.1em; }
+.profile-header h1 { margin: 0; font-size: 17px; font-weight: 680; }
+.profile-content { width: min(660px, 100%); margin: 0 auto; padding: clamp(24px, 6vh, 58px) clamp(18px, 4vw, 42px); }
+.profile-card { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); box-shadow: 0 16px 42px rgba(30, 44, 63, 0.06); }
+.profile-identity { display: grid; justify-items: center; padding: 36px 24px 28px; border-bottom: 1px solid var(--line); }
+.profile-avatar { width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; color: #1e2c3f; background: var(--blush); font-size: 28px; font-weight: 700; }
+.profile-identity h2 { margin: 18px 0 4px; font-size: 18px; font-weight: 680; }
+.profile-identity p { margin: 0; color: var(--muted); font-size: 12px; }
+.profile-details { padding: 4px 24px; }
+.profile-detail { min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.profile-detail > span { color: var(--muted); }
+.profile-detail strong { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.profile-connection { display: inline-flex; align-items: center; gap: 8px; }
+.profile-connection i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.profile-connection i.online { background: var(--success); }
+.profile-bio { padding: 20px 24px 4px; }
+.profile-bio h3 { margin: 0 0 8px; color: var(--faint); font-size: 10px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; }
+.profile-bio p { min-height: 20px; margin: 0; color: var(--text); font-size: 12px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.profile-edit, .profile-save, .profile-cancel { padding: 9px 13px; border: 1px solid var(--line); border-radius: 9px; font-size: 10px; font-weight: 650; cursor: pointer; }
+.profile-edit { margin-top: 16px; color: var(--accent); background: var(--surface-soft); }
+.profile-edit:hover { background: var(--surface-hover); }
+.profile-edit:disabled { opacity: 0.55; cursor: not-allowed; }
+.profile-edit-form { display: grid; gap: 8px; padding: 20px 24px 4px; }
+.profile-edit-form > label { color: var(--faint); font-size: 10px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; }
+.profile-edit-form input, .profile-edit-form textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: var(--surface-soft); font-size: 12px; }
+.profile-edit-form textarea { min-height: 100px; resize: vertical; line-height: 1.5; }
+.profile-edit-form textarea::placeholder { color: var(--faint); }
+.profile-bio-count { justify-self: end; color: var(--faint); font-size: 9px; }
+.profile-edit-actions { display: flex; gap: 8px; margin-top: 6px; }
+.profile-save { border-color: var(--accent); color: #fff; background: var(--accent); }
+.profile-save:disabled, .profile-cancel:disabled { opacity: 0.6; cursor: wait; }
+.profile-cancel { color: var(--text); background: var(--surface-soft); }
+.profile-logout { margin: 18px 24px 22px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); background: var(--surface-soft); font-size: 11px; font-weight: 600; cursor: pointer; }
+.profile-logout:hover { color: var(--accent); background: var(--surface-hover); }
 
 .sidebar-pane {
   min-width: 0;

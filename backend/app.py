@@ -28,6 +28,7 @@ from db import (
     get_conversations,
     get_direct_participants,
     get_pinned_message,
+    get_user_profile,
     get_usernames,
     init_db,
     list_users,
@@ -40,6 +41,7 @@ from db import (
     toggle_reaction,
     touch_user,
     unpin_message,
+    update_user_profile,
     verify_user,
 )
 
@@ -211,6 +213,47 @@ def users():
     for user in results:
         user["online"] = user["username"] in online
     return jsonify(results)
+
+
+@app.get("/api/profile")
+@jwt_required()
+def profile():
+    user = get_user_profile(get_jwt_identity())
+    if not user:
+        return jsonify({"error": "Profile not found"}), 404
+    return jsonify(user)
+
+
+@app.put("/api/profile")
+@jwt_required()
+def update_profile():
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else request.form
+    bio = data.get("bio")
+    username = data.get("username", get_jwt_identity())
+    if not isinstance(bio, str) or not isinstance(username, str):
+        return jsonify({"error": "A username and bio are required"}), 400
+    bio = bio.strip()
+    if len(bio) > 500:
+        return jsonify({"error": "Bio must be 500 characters or fewer"}), 400
+    username = username.strip()
+    if not username or len(username) > 100:
+        return jsonify({"error": "Username must be 1-100 characters"}), 400
+
+    update_result = update_user_profile(get_jwt_identity(), username, bio)
+    if update_result == "taken":
+        return jsonify({"error": "Username already taken"}), 409
+    if update_result == "conflict":
+        return jsonify({"error": "Username conflicts with existing account history"}), 409
+    if not update_result:
+        return jsonify({"error": "Profile not found"}), 404
+    updated_profile = get_user_profile(username)
+    if not updated_profile:
+        return jsonify({"error": "Profile not found"}), 404
+    return jsonify({
+        "profile": updated_profile,
+        "token": create_access_token(identity=username),
+    })
 
 
 @app.get("/api/conversations")
