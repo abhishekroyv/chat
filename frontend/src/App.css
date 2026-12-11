@@ -1019,7 +1019,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 [data-theme="dark"] .message-sender,
 [data-theme="dark"] .quoted-message strong { color: #8bc7b4; }
 [data-theme="dark"] .quoted-message span { color: #c4d2d5; }
-[data-theme="dark"] .quoted-message { background: rgba(255, 255, 255, 0.07); }
+[data-theme="dark"] .quoted-message { background: rgba(29, 1, 1, 0.07); }
 [data-theme="dark"] .quick-reaction,
 [data-theme="dark"] .message-tool,
 [data-theme="dark"] .reaction-pill { color: var(--text); }
@@ -1027,13 +1027,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible {
 [data-theme="dark"] .message-meta { color: #b7c8cd; }
 [data-theme="dark"] .connection-state.connecting > span { background: var(--blush); }
 [data-theme="dark"] .composer:focus-within { box-shadow: 0 0 0 3px rgba(87, 161, 142, 0.18); }
-[data-theme="dark"] .reply-banner { border-color: rgba(233, 184, 201, 0.22); background: rgba(233, 184, 201, 0.1); }
+[data-theme="dark"] .reply-banner { border-color: rgba(92, 6, 36, 0.22); background: rgba(233, 184, 201, 0.1); }
 [data-theme="dark"] .pinned-banner { background: var(--panel-raised); }
 [data-theme="dark"] .command-overlay { background: rgba(7, 14, 18, 0.56); }
 [data-theme="dark"] .command-palette { border-color: rgba(255, 255, 255, 0.12); }
 [data-theme="dark"] .command-search kbd { border-color: rgba(234, 245, 247, 0.16); }
 [data-theme="dark"] .command-result-icon.message { color: #f2c9d6; background: rgba(233, 184, 201, 0.14); }
-[data-theme="dark"] .app-toast { border-color: rgba(233, 184, 201, 0.35); color: #ffd8e4; background: #402f39; }
+[data-theme="dark"] .app-toast { border-color: rgba(55, 6, 65, 0.35); color: #ffd8e4; background: #402f39; }
 
 @media (max-width: 760px) {
   .messenger-layout, .messenger-layout.with-info { grid-template-columns: minmax(0, 1fr); }
