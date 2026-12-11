@@ -23,6 +23,8 @@ export default function NavigationRail({
         title={`Profile: ${currentUser}`}
         type="button"
       >
+
+        
         {(currentUser || '?').slice(0, 1).toUpperCase()}
       </button>
     </nav>

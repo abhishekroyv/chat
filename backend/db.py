@@ -359,6 +359,8 @@ def update_user_profile(username, new_username, bio):
                     (new_username, username),
                 )
 
+                
+
         connection.commit()
         return True
     except Exception as error:

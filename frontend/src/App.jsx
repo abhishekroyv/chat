@@ -200,7 +200,9 @@ function ProfilePage({
               <h3>Bio</h3>
               <p>{profile?.bio || 'No bio added yet.'}</p>
               <button className="profile-edit" disabled={isLoading} onClick={() => setEditing(true)} type="button">
-                
+                  
+
+                  
                 Edit profile
               </button>
             </section>

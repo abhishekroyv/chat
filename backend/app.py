@@ -59,6 +59,9 @@ socketio = SocketIO(
     max_http_buffer_size=12 * 1024 * 1024,
 )
 
+
+
+
 DEFAULT_ROOMS = ("general", "random")
 connected_users = {}
 user_sids = defaultdict(set)
